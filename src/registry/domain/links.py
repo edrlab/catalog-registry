@@ -32,6 +32,15 @@ LINK_REL_PRIORITY = MappingProxyType(
 IDENTITY_RELS = (LinkRel.CATALOG, LinkRel.SHELF)
 
 
+def match_stored_icon(href: str, *, base: str | None, catalog_id: str) -> bool:
+    """*href* is *catalog_id*'s own file in the registry's icon storage (`<base>/<id>-icon.png`),
+    whatever its `?v=`. Another catalog's file is not: deleting that one must not count as this
+    catalog losing its icon, nor this catalog's cleanup delete it."""
+    if not base:
+        return False
+    return href.split("?", 1)[0] == f"{base.rstrip('/')}/{catalog_id}-icon.png"
+
+
 def order_links[T](
     links: Sequence[T], *, rel_of: Callable[[T], LinkRel], then_by: Callable[[T], str]
 ) -> tuple[T, ...]:

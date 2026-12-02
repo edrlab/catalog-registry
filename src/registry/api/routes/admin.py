@@ -33,6 +33,7 @@ from registry.domain.enums import (
     PublicationType,
 )
 from registry.domain.fetching import FetchError
+from registry.domain.links import match_stored_icon
 from registry.network.icon_worker import MAX_ICON_BYTES
 from registry.schemas.admin import (
     CatalogCreateRequest,
@@ -110,10 +111,10 @@ router = APIRouter(
 NOT_FOUND = "No catalog with this id, or the id is not a UUID (type `catalog-not-found`)."
 
 
-def _is_stored_icon(request: Request, href: str | None) -> bool:
-    """*href* is the registry's own stored icon, not a library's link."""
+def _is_stored_icon(request: Request, href: str, catalog_id: str) -> bool:
+    """*href* is the catalog's own stored icon, not a library's link or another catalog's file."""
     base = request.app.state.settings.icon_base_url
-    return bool(base and href and href.startswith(base.rstrip("/") + "/"))
+    return match_stored_icon(href, base=base, catalog_id=catalog_id)
 
 
 async def _read_detail(request: Request, actor: AdminActor, catalog_id: str) -> CatalogDetail:
@@ -121,7 +122,12 @@ async def _read_detail(request: Request, actor: AdminActor, catalog_id: str) -> 
         detail = await resolve_admin_catalog_detail(
             reader, actor, catalog_id, base_url=request.app.state.settings.base_url
         )
-    return detail.model_copy(update={"icon_stored": _is_stored_icon(request, detail.icon_url)})
+    # Every icon link, not `icon_url` (only the first by href), decides it.
+    stored = any(
+        link.rel == "icon" and _is_stored_icon(request, link.href, detail.id)
+        for link in detail.links
+    )
+    return detail.model_copy(update={"icon_stored": stored})
 
 
 async def _store_icon_from(
@@ -155,7 +161,7 @@ async def _store_new_icon(
             for link in detail.links
             if link.rel == "icon"
             and link.href not in before
-            and not _is_stored_icon(request, link.href)
+            and not _is_stored_icon(request, link.href, detail.id)
         ),
         None,
     )
@@ -172,17 +178,35 @@ def _note_icon_problem(request: Request, error: Exception) -> None:
     """The technical reason, for the request's log line; the editor gets plain words."""
     reason = error.errors[0]["message"] if isinstance(error, FieldValidationError) else str(error)
     code = f"{error.code} " if isinstance(error, FetchError) else ""
-    setattr(request.state, ICON_PROBLEM_STATE_KEY, f"{type(error).__name__}: {code}{reason}")
+    problem = f"{type(error).__name__}: {code}{reason}"
+    # A failed store can be followed by a failed cleanup in the same request: keep both.
+    earlier = getattr(request.state, ICON_PROBLEM_STATE_KEY, None)
+    setattr(request.state, ICON_PROBLEM_STATE_KEY, f"{earlier}; {problem}" if earlier else problem)
 
 
-def _keep_stored_icon(request: Request, links: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _keep_stored_icon(
+    request: Request, links: list[dict[str, Any]], previous: CatalogDetail
+) -> list[dict[str, Any]]:
     """One icon per catalog: a save that keeps the stored icon drops any other icon link (a draft or
-    a website check bringing the library's icon back). Nothing is downloaded for those."""
-    if not any(link["rel"] == "icon" and _is_stored_icon(request, link["href"]) for link in links):
-        return links
-    return [
-        link for link in links if link["rel"] != "icon" or _is_stored_icon(request, link["href"])
+    a website check bringing the library's icon back). Nothing is downloaded for those. A stored
+    icon the catalog no longer has is refused: its file was deleted when it was removed."""
+    stored = [
+        index
+        for index, link in enumerate(links)
+        if link["rel"] == "icon" and _is_stored_icon(request, link["href"], previous.id)
     ]
+    if not stored:
+        return links
+    if not previous.icon_stored:
+        raise FieldValidationError(
+            [
+                {
+                    "field": f"links.{stored[0]}",
+                    "message": "This icon was removed. Upload the image again.",
+                }
+            ]
+        )
+    return [link for index, link in enumerate(links) if link["rel"] != "icon" or index in stored]
 
 
 async def _remove_stored_icon(request: Request, catalog_id: str) -> None:
@@ -193,10 +217,11 @@ async def _remove_stored_icon(request: Request, catalog_id: str) -> None:
             await apply_admin_icon_cleanup(
                 writer,
                 catalog_id,
-                is_stored=lambda href: _is_stored_icon(request, href),
+                is_stored=lambda href: _is_stored_icon(request, href, catalog_id),
                 remove_icon=request.app.state.remove_catalog_icon,
             )
-    except RegistryError as error:
+    # Any failure, not only `RegistryError` (a dropped connection, say): the change is committed.
+    except Exception as error:
         _note_icon_problem(request, error)
 
 
@@ -455,7 +480,7 @@ async def update_admin_catalog(
     # Icons are looked at only when the links change: an ordinary edit downloads nothing.
     previous = await _read_detail(request, actor, catalog_id) if "links" in changes else None
     if previous is not None and changes["links"] is not None:
-        changes["links"] = _keep_stored_icon(request, changes["links"])
+        changes["links"] = _keep_stored_icon(request, changes["links"], previous)
     async with request.app.state.open_admin_writer() as writer:
         normalised = await apply_admin_catalog_edit(
             writer, actor, catalog_id, version=body.version, changes=changes
@@ -555,7 +580,7 @@ async def store_admin_catalog_icon(
         (
             link.href
             for link in detail.links
-            if link.rel == "icon" and not _is_stored_icon(request, link.href)
+            if link.rel == "icon" and not _is_stored_icon(request, link.href, detail.id)
         ),
         None,
     )

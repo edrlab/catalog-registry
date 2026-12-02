@@ -26,21 +26,27 @@ back office ──upload──▶ registry ──────────image�
    new on every store, so an app or a cache that keeps icons by address picks up a replaced one. The catalog's version
    goes up by one.
 
-Removing an icon, or going back to an earlier one, is an ordinary catalog edit (`PATCH` with the links).
+Removing an icon is an ordinary catalog edit (`PATCH` with the links). An icon counts as stored only when its link
+points at the catalog's own file (`<catalog-id>-icon.png`, whatever its `?v=`). A link to another catalog's file is an
+ordinary icon link: it is downloaded and stored as this catalog's own, so deleting one catalog's file never breaks
+another.
 
 ### One icon per catalog
 
 Once an icon is stored, a save that keeps it drops any other icon link it carries (the library's original icon,
 brought back by a restored draft or the website check): nothing is downloaded and no second icon appears. To use a
 different icon, the save leaves the stored one out and sends the new one, which is then stored over the same file.
-The website check never reports the stored icon as missing from the library's site; the site's own icon is still
-reported, so the back office can offer it as a replacement.
+A save that brings back a stored icon the catalog no longer has (a restored draft, a pasted link) is refused with 422
+on that `links.N` row: the file was deleted when the icon was removed, so it has to be uploaded again.
+While a catalog has a stored icon, the website check does not compare icon links at all. The registry does not keep
+where a stored file came from, so the library's icon would otherwise be offered again on every check.
 
 ### Removing stored files
 
 When a draft with a stored icon is deleted, or an edit leaves a catalog without its stored icon (removed, or a
 replacement that could not be stored), the registry asks the Worker to delete the file (`DELETE /<catalog-id>`). This
-happens after the change is committed and never fails it; a file that cannot be deleted is noted in the request log.
+happens after the change is committed and never fails it, whatever goes wrong; a file that cannot be deleted is noted
+in the request log.
 An archived catalog keeps its icon. A deleted file can still be served from Cloudflare's cache for a while.
 
 ### Icons saved as links

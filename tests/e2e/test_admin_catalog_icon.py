@@ -11,11 +11,12 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from registry.core.errors import AdminUnavailableError, FieldValidationError
+from registry.domain.catalog_document import build_catalog_id
 from registry.domain.fetching import FetchError
 from registry.network.icon_worker import ICON_IS_SVG
 from tests.conftest import admin_headers
 from tests.e2e.test_admin_api import become
-from tests.e2e.test_admin_catalog_edits import create, edit, form_body, new_catalog
+from tests.e2e.test_admin_catalog_edits import HREF, create, edit, form_body, new_catalog
 from tests.e2e.test_admin_catalog_writes import problem_type, status_and_version
 from tests.search_helpers import assert_valid_catalog
 
@@ -615,17 +616,23 @@ async def test_deleting_a_draft_with_a_link_icon_deletes_nothing(
     assert removed == []
 
 
+@pytest.mark.parametrize(
+    "error",
+    [AdminUnavailableError("The image service answered 405."), ConnectionResetError("reset")],
+    ids=["worker-refuses", "connection-drops"],
+)
+@pytest.mark.usefixtures("searchable_catalogs")
 async def test_a_file_that_cannot_be_deleted_never_fails_the_change(
     admin_app: FastAPI,
     admin_client: AsyncClient,
     db_session: AsyncSession,
-    searchable_catalogs: None,
     downloads: Downloads,
+    error: Exception,
 ) -> None:
     await become(db_session, EDITOR, "editor")
 
     async def unreachable_worker(catalog_id: str) -> None:
-        raise AdminUnavailableError("The image service answered 405.")
+        raise error
 
     admin_app.state.remove_catalog_icon = unreachable_worker
     draft = (await create(admin_client, with_icon(new_catalog(), LIBRARY_ICON))).json()
@@ -638,3 +645,69 @@ async def test_a_file_that_cannot_be_deleted_never_fails_the_change(
 
 async def read_detail_status(client: AsyncClient, catalog_id: str) -> int:
     return (await client.get(f"/admin/catalogs/{catalog_id}", headers=admin_headers())).status_code
+
+
+async def test_a_stored_icon_is_cleaned_up_whatever_icon_link_sorts_first(
+    admin_client: AsyncClient,
+    db_session: AsyncSession,
+    searchable_catalogs: None,
+    downloads: Downloads,
+    removed: list[str],
+) -> None:
+    await become(db_session, EDITOR, "editor")
+    own = STORED.format(id=build_catalog_id(HREF))
+    first = "https://aaa.example.org/icon.png"  # sorts before the stored icon's host
+    downloads.failures[first] = SITE_DOWN
+    body = with_icon(new_catalog(), own)
+    draft = (
+        await create(
+            admin_client, body | {"links": [*body["links"], {"rel": "icon", "href": first}]}
+        )
+    ).json()
+    assert sorted(icon_hrefs(draft)) == [first, own]
+    assert draft["icon_stored"] is True
+
+    response = await delete_draft(admin_client, draft)
+
+    assert response.status_code == 204
+    assert removed == [draft["id"]]
+
+
+async def test_a_link_to_another_catalogs_stored_icon_is_stored_as_this_catalogs_own(
+    admin_client: AsyncClient,
+    db_session: AsyncSession,
+    searchable_catalogs: None,
+    downloads: Downloads,
+) -> None:
+    await become(db_session, EDITOR, "editor")
+    other = STORED.format(id="00000000-0000-4000-8000-000000000000")
+
+    draft = (await create(admin_client, with_icon(new_catalog(), other))).json()
+
+    assert downloads.hrefs == [other]
+    assert icon_hrefs(draft) == [STORED.format(id=draft["id"])]
+    assert draft["icon_stored"] is True
+
+
+async def test_a_save_bringing_back_a_removed_stored_icon_is_refused(
+    admin_client: AsyncClient,
+    db_session: AsyncSession,
+    catalog: dict[str, Any],
+    downloads: Downloads,
+    removed: list[str],
+) -> None:
+    await become(db_session, EDITOR, "editor")
+    stored = await stored_icon_catalog(admin_client, catalog)
+    bare = (await edit(admin_client, stored["id"], without_icon(form_body(stored)))).json()
+    restored = with_icon(form_body(bare), icon_hrefs(stored)[0])
+
+    response = await edit(admin_client, bare["id"], restored)
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [
+        {
+            "field": f"links.{len(restored['links']) - 1}",
+            "message": "This icon was removed. Upload the image again.",
+        }
+    ]
+    assert downloads.hrefs == []
