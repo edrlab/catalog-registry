@@ -367,30 +367,43 @@ async def test_the_route_is_in_the_openapi_document(admin_client: AsyncClient) -
     assert json.dumps(report)
 
 
-async def test_a_re_check_never_reports_the_stored_icon_as_removed(
+async def test_a_re_check_of_a_catalog_with_a_stored_icon_compares_no_icons(
     admin_client: AsyncClient, editor: str, admin_app: FastAPI
 ) -> None:
     admin_app.state.settings = admin_app.state.settings.model_copy(
         update={"icon_base_url": "https://icons.example.org"}
     )
+
+    async def fake_worker(catalog_id: str, image: bytes, media_type: str) -> str:
+        return f"https://icons.example.org/{catalog_id}-icon.png?v=1"
+
+    admin_app.state.persist_catalog_icon = fake_worker
     feed = (await check(admin_client, {"url": FEED})).json()["feed"]
     links = [
         {key: value for key, value in link.items() if key != "active" and value is not None}
         for link in feed["links"]
+        if link["rel"] != "icon"
     ]
-    stored_icon = {"rel": "icon", "href": "https://icons.example.org/x-icon.png?v=1"}
     created = await admin_client.post(
         "/admin/catalogs",
-        json={"name": "Example Library", "links": [*links, stored_icon], "kinds": ["public"]},
+        json={"name": "Example Library", "links": links, "kinds": ["public"]},
         headers=admin_headers(EDITOR),
     )
     assert created.status_code == 201, created.text
+    uploaded = await admin_client.put(
+        f"/admin/catalogs/{created.json()['id']}/icon",
+        params={"version": created.json()["version"]},
+        content=b"\x89PNG",
+        headers=admin_headers(EDITOR) | {"Content-Type": "image/png"},
+    )
+    assert uploaded.json()["icon_stored"] is True, uploaded.text
 
     body = {"url": FEED, "website": "https://www.example.org/", "catalog_id": created.json()["id"]}
     report = (await check(admin_client, body)).json()
 
-    changes = {change["field"]: change for change in report["changes"]}
-    assert [link["href"] for link in changes["links"]["removed"]] == []
+    change = next((c for c in report["changes"] if c["field"] == "links"), None)
+    compared = [] if change is None else [*change["added"], *change["removed"]]
+    assert [link for link in compared if link["rel"] == "icon"] == []
     assert ("icon", "https://www.example.org/favicon.ico") in [
-        (link["rel"], link["href"]) for link in changes["links"]["added"]
+        (link["rel"], link["href"]) for link in report["feed"]["links"]
     ]

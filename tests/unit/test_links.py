@@ -3,7 +3,7 @@
 import pytest
 
 from registry.domain.enums import LinkRel
-from registry.domain.links import LINK_REL_PRIORITY, order_links
+from registry.domain.links import LINK_REL_PRIORITY, match_stored_icon, order_links
 
 pytestmark = pytest.mark.unit
 
@@ -46,3 +46,27 @@ def test_the_rel_priority_outranks_then_by() -> None:
     ordered = order_links(links, rel_of=rel_of, then_by=lambda link: link.tag)
 
     assert [link.tag for link in ordered] == ["m", "z", "a"]
+
+
+OWN = "11111111-1111-4111-8111-111111111111"
+
+
+@pytest.mark.parametrize(
+    ("href", "base", "expected"),
+    [
+        (f"https://icons.example.org/{OWN}-icon.png?v=a-1", "https://icons.example.org", True),
+        (f"https://icons.example.org/{OWN}-icon.png", "https://icons.example.org/", True),
+        (
+            "https://icons.example.org/22222222-2222-4222-8222-222222222222-icon.png",
+            "https://icons.example.org",
+            False,
+        ),
+        (f"https://library.example.org/{OWN}-icon.png", "https://icons.example.org", False),
+        (f"https://icons.example.org/{OWN}-icon.png", None, False),
+    ],
+    ids=["own-file", "base-with-slash", "another-catalogs-file", "another-host", "not-configured"],
+)
+def test_match_stored_icon_only_the_catalogs_own_file(
+    href: str, base: str | None, expected: bool
+) -> None:
+    assert match_stored_icon(href, base=base, catalog_id=OWN) is expected

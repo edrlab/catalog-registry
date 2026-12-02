@@ -46,6 +46,7 @@ from registry.domain.feed_check import (
     parse_markup_kind,
 )
 from registry.domain.fetching import FetchError, FetchResult
+from registry.domain.links import match_stored_icon
 from registry.domain.permissions import build_permissions
 from registry.domain.url_policy import validate_outbound_url
 from registry.repositories.protocols import AdminReader, FeedFetcher
@@ -136,22 +137,18 @@ async def resolve_feed_check(
     if permission not in build_permissions(actor.role):
         raise PermissionDeniedError(f"Your role cannot do this ({permission}).")
     stored = None
+    compare_icons = True
     if catalog_id:
         # One spelling from here on: the duplicate check compares it with the stored id.
         catalog_id = _normalise_checked_id(catalog_id)
         stored = await _fetch_stored_catalog(reader, catalog_id)
-        if stored_icon_base:
-            # The registry's own stored icon is not something the library publishes, so it is never
-            # "removed"; the library's icon is then offered as a replacement (`added`).
-            own = stored_icon_base.rstrip("/") + "/"
-            stored = dataclasses.replace(
-                stored,
-                links=tuple(
-                    link
-                    for link in stored.links
-                    if not (link.rel == LinkRel.ICON.value and link.href.startswith(own))
-                ),
-            )
+        # A stored icon is the registry's copy, not something the library publishes, and where it
+        # came from is not kept: comparing icons would offer the library's on every re-check.
+        compare_icons = not any(
+            link.rel == LinkRel.ICON.value
+            and match_stored_icon(link.href, base=stored_icon_base, catalog_id=catalog_id)
+            for link in stored.links
+        )
     started = time.monotonic()
     run = _Run(url=url, address=url, website=website)
     stages: list[tuple[Stage, Callable[[], Awaitable[None]]]] = [
@@ -189,7 +186,7 @@ async def resolve_feed_check(
         for stage in Stage:
             if stage not in run.states and run.blocked_in(stage):
                 run.states[stage] = ("failed", 0)
-    return _build_response(run, stored, started)
+    return _build_response(run, stored, started, compare_icons=compare_icons)
 
 
 # --- stages --------------------------------------------------------------------------------------
@@ -564,7 +561,9 @@ async def _fetch_stored_catalog(reader: AdminReader, catalog_id: str) -> FeedFie
     )
 
 
-def _build_changes(stored: FeedFields, feed: FeedFields) -> list[FeedValueChange | FeedLinksChange]:
+def _build_changes(
+    stored: FeedFields, feed: FeedFields, *, compare_icons: bool
+) -> list[FeedValueChange | FeedLinksChange]:
     changes: list[FeedValueChange | FeedLinksChange] = [
         FeedValueChange(field=field, catalog=before, feed=after)
         for field, before, after in (
@@ -574,8 +573,16 @@ def _build_changes(stored: FeedFields, feed: FeedFields) -> list[FeedValueChange
         )
         if before != after
     ]
-    before = {(link.rel, link.href): link for link in stored.links}
-    after = {(link.rel, link.href): link for link in feed.links}
+    before = {
+        (link.rel, link.href): link
+        for link in stored.links
+        if compare_icons or link.rel != LinkRel.ICON.value
+    }
+    after = {
+        (link.rel, link.href): link
+        for link in feed.links
+        if compare_icons or link.rel != LinkRel.ICON.value
+    }
     added = [_build_link(link) for key, link in after.items() if key not in before]
     removed = [_build_link(link) for key, link in before.items() if key not in after]
     if added or removed:
@@ -594,7 +601,9 @@ def _build_link(link: FeedLink) -> FeedCheckLink:
     )
 
 
-def _build_response(run: _Run, stored: FeedFields | None, started: float) -> FeedCheckResponse:
+def _build_response(
+    run: _Run, stored: FeedFields | None, started: float, *, compare_icons: bool
+) -> FeedCheckResponse:
     counts = build_severity_counts(run.findings)
     blocked = counts[Severity.ERROR] > 0
     fields = None if blocked else run.fields
@@ -642,5 +651,7 @@ def _build_response(run: _Run, stored: FeedFields | None, started: float) -> Fee
         duplicate=FeedCheckDuplicate(id=run.duplicate[0], name=run.duplicate[1])
         if run.duplicate
         else None,
-        changes=_build_changes(stored, fields) if stored and fields else None,
+        changes=_build_changes(stored, fields, compare_icons=compare_icons)
+        if stored and fields
+        else None,
     )
