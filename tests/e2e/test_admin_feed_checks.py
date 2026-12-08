@@ -407,3 +407,96 @@ async def test_a_re_check_of_a_catalog_with_a_stored_icon_compares_no_icons(
     assert ("icon", "https://www.example.org/favicon.ico") in [
         (link["rel"], link["href"]) for link in report["feed"]["links"]
     ]
+
+
+# --- a re-check of a new address: what the edit form shows before the catalog moves -------------
+
+PAGE = "https://www.example.org/"
+
+
+async def create_at(client: AsyncClient, href: str, name: str = "Mover") -> dict[str, Any]:
+    body = {"name": name, "links": [{"rel": "catalog", "href": href}], "kinds": ["public"]}
+    created = await client.post("/admin/catalogs", json=body, headers=admin_headers(EDITOR))
+    assert created.status_code == 201, created.text
+    return created.json()
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://gone.example.org/opds", ("blocked", None, set())),
+        ("https://feeds.example.org/atom", ("blocked", None, set())),
+        ("https://old.example.org/opds", ("ok", "opds2", {"redirects-permanently"})),
+        (FEED, ("ok", "opds2", set())),
+    ],
+    ids=["dead", "not-opds", "moved-on", "feed"],
+)
+async def test_a_new_address_for_a_catalog_is_checked_before_it_is_saved(
+    admin_client: AsyncClient,
+    editor: str,
+    url: str,
+    expected: tuple[str, str | None, set[str]],
+) -> None:
+    """A dead or unreadable address blocks in the fetch or feed stage, never the address stage:
+    the edit form offers "save anyway" for those and not for a duplicate."""
+    verdict, feed_format, codes = expected
+    catalog = await create_at(admin_client, PAGE)
+
+    report = (await check(admin_client, {"url": url, "catalog_id": catalog["id"]})).json()
+
+    assert report["duplicate"] is None
+    assert report["verdict"] == verdict, report["findings"]
+    assert report["format"] == feed_format
+    assert codes <= {finding["code"] for finding in report["findings"]}
+    errors = {f["stage"] for f in report["findings"] if f["severity"] == "error"}
+    assert "address" not in errors
+
+
+async def test_another_catalogs_address_is_a_duplicate_of_that_catalog(
+    admin_client: AsyncClient, editor: str
+) -> None:
+    owner = await create_at(admin_client, FEED, name="Owner")
+    mover = await create_at(admin_client, PAGE)
+
+    report = (await check(admin_client, {"url": FEED, "catalog_id": mover["id"]})).json()
+
+    assert report["verdict"] == "blocked"
+    assert report["duplicate"] == {"id": owner["id"], "name": "Owner"}
+    duplicates = [f for f in report["findings"] if f["code"] == "duplicate-catalog"]
+    assert [f["stage"] for f in duplicates] == ["address"]
+
+
+async def test_a_catalogs_own_former_address_is_not_a_duplicate(
+    admin_client: AsyncClient, editor: str
+) -> None:
+    """Its id is derived from that address, so the check finds the catalog itself, and moving back
+    is allowed."""
+    catalog = await create_at(admin_client, FEED)
+    moved = await admin_client.patch(
+        f"/admin/catalogs/{catalog['id']}",
+        json={"version": catalog["version"], "links": [{"rel": "catalog", "href": PAGE}]},
+        headers=admin_headers(EDITOR),
+    )
+    assert moved.status_code == 200, moved.text
+
+    report = (await check(admin_client, {"url": FEED, "catalog_id": catalog["id"]})).json()
+
+    assert report["duplicate"] is None
+    assert report["verdict"] == "ok"
+
+
+async def test_what_a_new_address_offers_is_reported_and_never_saved(
+    admin_client: AsyncClient, editor: str
+) -> None:
+    catalog = await create_at(admin_client, PAGE)
+    path = f"/admin/catalogs/{catalog['id']}"
+    before = (await admin_client.get(path, headers=admin_headers(EDITOR))).json()
+
+    report = (await check(admin_client, {"url": FEED, "catalog_id": catalog["id"]})).json()
+    after = (await admin_client.get(path, headers=admin_headers(EDITOR))).json()
+
+    changes = {change["field"]: change for change in report["changes"]}
+    assert changes["name"] == {"field": "name", "catalog": "Mover", "feed": "Example Library"}
+    assert {"search", "shelf"} <= {link["rel"] for link in changes["links"]["added"]}
+    assert [link["href"] for link in changes["links"]["removed"]] == [PAGE]
+    assert after == before
