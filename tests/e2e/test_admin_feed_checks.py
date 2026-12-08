@@ -418,7 +418,8 @@ async def create_at(client: AsyncClient, href: str, name: str = "Mover") -> dict
     body = {"name": name, "links": [{"rel": "catalog", "href": href}], "kinds": ["public"]}
     created = await client.post("/admin/catalogs", json=body, headers=admin_headers(EDITOR))
     assert created.status_code == 201, created.text
-    return created.json()
+    catalog: dict[str, Any] = created.json()
+    return catalog
 
 
 @pytest.mark.parametrize(
