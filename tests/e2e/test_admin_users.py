@@ -25,7 +25,7 @@ async def people(db_session: AsyncSession) -> dict[str, str]:
     for email, role in ((ADMIN, "admin"), (EDITOR, "editor"), (VIEWER, "viewer")):
         await become(db_session, email, role)
     rows = await db_session.execute(text("SELECT email, id::text FROM actors"))
-    return dict(rows.tuples().all())
+    return dict(rows.all())
 
 
 async def users(client: AsyncClient, email: str = ADMIN) -> Response:

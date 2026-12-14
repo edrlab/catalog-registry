@@ -801,7 +801,12 @@ async def test_an_edit_reads_the_catalog_once(
     finally:
         event.remove(db_connection.sync_connection, "before_cursor_execute", record)
 
-    loads = [statement for statement in seen if statement.startswith("SELECT catalogs.id ")]
+    # SQLAlchemy 2.1 no longer labels ORM columns (`catalogs.id,` rather than `catalogs.id AS ...`).
+    loads = [
+        statement
+        for statement in seen
+        if statement.startswith(("SELECT catalogs.id ", "SELECT catalogs.id,"))
+    ]
     links = [statement for statement in seen if statement.startswith("SELECT links.")]
     assert response.status_code == 200, response.text
     assert (len(loads), len(links)) == (1, 1)
