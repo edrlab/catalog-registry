@@ -32,8 +32,10 @@ Each of these is the public API's usual 422, with FastAPI's `detail` list naming
 - a value out of range (`lat=90.01`, `lon=-180.01`)
 - `NaN`, `inf`, or anything that is not a number
 
-Two decimals (about 1.1 km) are plenty. The registry does not log coordinates, and a client should
-round before sending.
+Two decimals (about 1.1 km) are plenty, and a client should round before sending. The app writes
+no access log and never logs a URL, but the platform in front of it may: Cloud Run's request log
+keeps the full URL, query string included. Rounding on the client is what keeps exact positions out
+of it.
 
 Language plays no part: `Accept-Language` does not filter or reorder `/locate`, unlike the feed.
 
