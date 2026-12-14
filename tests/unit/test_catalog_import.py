@@ -1,12 +1,18 @@
 """The pure half of `registry.cli.add`, no network, no database."""
 
+import argparse
 import sys
 
 import pytest
 
 from registry.cli.__main__ import COMMANDS
 from registry.cli.__main__ import main as cli_main
-from registry.cli.add import build_catalog_document, download_feed_document, normalise_remote_rel
+from registry.cli.add import (
+    build_catalog_document,
+    download_feed_document,
+    normalise_remote_rel,
+    parse_point,
+)
 from registry.core.errors import ValidationError
 from registry.domain.enums import LinkRel
 
@@ -132,6 +138,33 @@ def test_add_refuses_lowercase_codes_with_a_readable_message(
     assert captured.out == ""
 
 
+@pytest.mark.parametrize(
+    ("flags", "expected"),
+    [
+        pytest.param(["--point", "91,0"], "Use a number from -90 to 90", id="out-of-range"),
+        pytest.param(["--coverage", "local"], "A local catalog needs a point", id="local"),
+        pytest.param(
+            ["--coverage", "global", "--point", "1,2"], "cannot have a point", id="global"
+        ),
+    ],
+)
+def test_a_dry_run_refuses_a_point_the_import_would_refuse(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    flags: list[str],
+    expected: str,
+) -> None:
+    monkeypatch.setattr("registry.cli.add.download_feed_document", lambda _url: FEED_STUB)
+    argv = ["registry.cli", "add", "https://library.example/opds", "--kind", "public", *flags]
+    monkeypatch.setattr(sys, "argv", [*argv, "--dry-run"])
+
+    assert cli_main() == 1
+
+    captured = capsys.readouterr()
+    assert expected in captured.err
+    assert captured.out == ""
+
+
 def test_an_unreachable_database_explains_itself(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -185,3 +218,13 @@ def test_relative_feed_links_are_made_absolute() -> None:
     document = build_catalog_document(feed, FEED_URL, kind=["public"])
 
     assert {"href": "https://example.org/shelf", "rel": "shelf"} in document["links"]
+
+
+def test_a_point_is_latitude_then_longitude() -> None:
+    assert parse_point("48.8534,2.3488") == {"latitude": 48.8534, "longitude": 2.3488}
+
+
+@pytest.mark.parametrize("value", ["48.85", "a,b", "1,2,3"])
+def test_a_point_without_two_numbers_is_refused(value: str) -> None:
+    with pytest.raises(argparse.ArgumentTypeError):
+        parse_point(value)

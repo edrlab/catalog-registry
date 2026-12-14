@@ -36,6 +36,7 @@ kind of institution this is*, no OPDS document expresses that, so the rest is fl
 --language          BCP-47, repeatable        --country      ISO 3166-1 alpha-2, uppercase
 --subdivision       ISO 3166-2, upper, repeat* --city        free text
 --coverage          global | country | subdivisions | local
+--point             LATITUDE,LONGITUDE, decimal degrees: 48.8534,2.3488
 --publication-type  ebook | audiobook | comic | newspaper | magazine | journal | article
 --dry-run           print the document, write nothing
 ```
@@ -46,6 +47,11 @@ Two behaviours worth knowing before you fill these in:
   *every* `Accept-Language`. Declaring `en` hides it from a reader asking for French.
 - **Omitting `--coverage` stores NULL, not `global`.**, the registry does not assert
   worldwide reach on a catalog's behalf.
+- **`--point` is where distance to a reader is measured from.** Required with `--coverage local`,
+  refused with `global`, optional otherwise. A national or regional catalog given a point is
+  also ranked by distance for readers near it, so give one only if that is wanted. The point is
+  never shown in public JSON. In a seed file it is `"point": {"latitude": …, "longitude": …}`
+  inside `metadata`.
 
 ## What it does with the links
 

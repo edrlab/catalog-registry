@@ -7,17 +7,23 @@ authoring time. The service synthesises those at render time, and the contract t
 the output, which is where it matters.
 
 The relaxed variant is **derived, not hand-written**, so it cannot drift from the published
-schema when upstream edits it. Four relaxations, and nothing else:
+schema when upstream edits it. Five relaxations, and nothing else:
 
 1. feed-level `links` is not required
 2. the feed's "must contain a `self` link" constraint is dropped
 3. the same `self` constraint is dropped from every catalog
 4. `metadata.identifier` is not required
+5. `metadata.point` is allowed: the catalog's place, `{latitude, longitude}` in WGS84 degrees
 
 The fourth: the field is not authored, it is answered by the registry. `catalogs.id` is derived
 from the identity href when the document omits an identifier, and rendered back out as
 `urn:uuid:{id}`, so requiring it on input would demand a value the author has no way to compute.
 Supplying one is still allowed, and still wins.
+
+The fifth: a point is what distance to a reader is measured from. It is stored, never rendered, so
+it exists only on input; `additionalProperties: false` on the published `metadata` keeps it out of
+every response. Finite values only: JSON Schema's bounds let NaN through, so the document rules
+check that too.
 
 It is **input-only, and belongs here rather than in `schema/catalog.schema.json`**. That file is
 upstream's contract (`docs/schemas.md`: "Upstream owns. Never edit here"), it is what validates
@@ -50,14 +56,27 @@ BANNER = (
 )
 
 
+POINT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": ["latitude", "longitude"],
+    "additionalProperties": False,
+    "properties": {
+        "latitude": {"type": "number", "minimum": -90, "maximum": 90},
+        "longitude": {"type": "number", "minimum": -180, "maximum": 180},
+    },
+}
+
+
 def relax_catalog(catalog_schema: dict[str, Any]) -> dict[str, Any]:
-    """Drop the `self` and `metadata.identifier` requirements. Patterns are left untouched."""
+    """Drop the `self` and `metadata.identifier` requirements and allow `metadata.point`.
+    Patterns are left untouched."""
     relaxed: dict[str, Any] = json.loads(json.dumps(catalog_schema))
     relaxed.pop("$id", None)
     relaxed["properties"]["links"].pop("contains", None)
 
     metadata = relaxed["properties"]["metadata"]
     metadata["required"] = [name for name in metadata["required"] if name != "identifier"]
+    metadata["properties"]["point"] = POINT_SCHEMA
     return relaxed
 
 

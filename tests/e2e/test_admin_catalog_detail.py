@@ -39,6 +39,7 @@ async def test_the_detail_repeats_the_list_item_and_adds_the_rest(
     assert set(body) - set(item) == {
         "description",
         "publication_types",
+        "point",
         "subdivisions",
         "links",
         "created_at",

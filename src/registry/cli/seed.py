@@ -184,7 +184,8 @@ def assert_iso_codes_are_uppercase(document: dict[str, Any]) -> None:
 def assert_document_is_consistent(document: dict[str, Any]) -> None:
     """Refuse what the schema cannot see and the database would refuse by constraint name: a
     repeated kind, language, publication type or subdivision, a templated link that is not
-    `search`, a repeated link, or `catalog` and `shelf` links sharing an href. Raises
+    `search`, a repeated link, `catalog` and `shelf` links sharing an href, or a point that is
+    out of range or that the coverage does not allow. Raises
     `ValidationError`. The same checks the admin API reports field by field
     (`build_consistency_problems`)."""
     problems = [problem.message for problem in build_consistency_problems(document)]

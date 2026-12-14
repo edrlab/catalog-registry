@@ -177,8 +177,9 @@ the mistake. The seed validates against a **relaxed** variant:
 | the feed's "must contain a `self` link" constraint dropped | Same |
 | the same constraint dropped from every catalog | `self` is synthesised at render time |
 | `metadata.identifier` not required | The registry supplies it. `catalogs.id` is derived from the identity href when a document omits it, then rendered back as `urn:uuid:{id}`, so requiring it on input would demand a value the author cannot compute |
+| `metadata.point` allowed (`{latitude, longitude}`) | The catalog's place, where distance to a reader is measured from. Stored, never rendered: the published `metadata` stays closed, so a point can never appear in output |
 
-Four, and nothing else. Everything else still applies. Enums, the BCP-47 pattern, `minItems` on
+Five, and nothing else. Everything else still applies. Enums, the BCP-47 pattern, `minItems` on
 `kind`, `additionalProperties: false`.
 
 `schema/catalog.schema.json` still requires `identifier`, because it validates rendered output,

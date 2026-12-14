@@ -15,6 +15,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Double,
     Enum,
     ForeignKey,
     Index,
@@ -53,6 +54,14 @@ class Catalog(Base):
             "status <> 'published' OR published_at IS NOT NULL", name="published_when_published"
         ),
         CheckConstraint("version >= 1", name="version_positive"),
+        # A point is both coordinates or neither, finite and in range (NaN sorts above every
+        # number, so the ranges refuse it), and never on a catalog that claims the whole world.
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="point_is_a_pair"),
+        CheckConstraint("latitude BETWEEN -90 AND 90", name="latitude_in_range"),
+        CheckConstraint("longitude BETWEEN -180 AND 180", name="longitude_in_range"),
+        CheckConstraint(
+            "coverage IS DISTINCT FROM 'global' OR latitude IS NULL", name="global_has_no_point"
+        ),
         # The top-level feed's only query. A partial index is the right shape over ten rows
         # and stays right as the table grows.
         Index(
@@ -89,8 +98,13 @@ class Catalog(Base):
     country_code: Mapped[str | None] = mapped_column(
         CHAR(2), ForeignKey("countries.alpha2"), nullable=True
     )
-    #: Free text, not a relation. Cities become a table in v1.2.
+    #: Free text, for display. Distance uses the point below, never the city.
     city: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: The catalog's place, WGS84 degrees: where distance to a reader is measured from. Required
+    #: for `local` coverage (checked with the document rules), optional for `subdivisions` and
+    #: `country`, refused for `global`. Never in public JSON.
+    latitude: Mapped[float | None] = mapped_column(Double, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Double, nullable=True)
     #: Nullable, no default. NULL means *not declared*; `global` means *worldwide*.
     #: Defaulting to `global` would be the registry asserting worldwide reach on a catalog's
     #: behalf, and it collapses a distinction geographic ranking will depend on.

@@ -34,6 +34,7 @@ def build_catalog(document: dict[str, Any], catalog_id: uuid.UUID, *, recommende
     """*catalog_id* comes from `resolve_catalog_id`. The caller resolves it, because it is also
     what `resolve_existing_catalog` looks the row up by."""
     metadata = document["metadata"]
+    point = metadata.get("point") or {}
 
     return Catalog(
         id=catalog_id,
@@ -49,6 +50,8 @@ def build_catalog(document: dict[str, Any], catalog_id: uuid.UUID, *, recommende
         # Absent means NULL, not `global`. Storing an undeclared coverage as
         # `global` would assert worldwide reach on the catalog's behalf.
         coverage=(CoverageScope(metadata["coverage"]) if metadata.get("coverage") else None),
+        latitude=point.get("latitude"),
+        longitude=point.get("longitude"),
         # ck_catalogs_published_when_published: a published catalog must carry a publication date.
         published_at=None,
         kinds=[CatalogKindRow(kind=CatalogKind(value)) for value in metadata["kind"]],
@@ -109,6 +112,8 @@ async def persist_catalog_contents(
     existing.country_code = built.country_code
     existing.city = built.city
     existing.coverage = built.coverage
+    existing.latitude = built.latitude
+    existing.longitude = built.longitude
     existing.kinds = built.kinds
     existing.publication_types = built.publication_types
     existing.languages = built.languages
@@ -135,6 +140,8 @@ def build_document_from_catalog(catalog: Catalog) -> dict[str, Any]:
         "city": catalog.city,
     }
     metadata |= {key: value for key, value in optional.items() if value is not None}
+    if catalog.latitude is not None:
+        metadata["point"] = {"latitude": catalog.latitude, "longitude": catalog.longitude}
     links = []
     for link in catalog.links:
         item: dict[str, Any] = {"rel": link.rel.value, "href": link.href}

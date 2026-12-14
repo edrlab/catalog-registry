@@ -4,6 +4,7 @@ Bodies are sent the way the back office's forms send them: every field, `null` f
 optional string, `[]` for an empty list, links with `type`/`title` only when filled.
 """
 
+import json
 import uuid
 from typing import Any
 
@@ -24,6 +25,7 @@ pytestmark = pytest.mark.e2e
 EDITOR = "editor@edrlab.org"
 VIEWER = "viewer@edrlab.org"
 HREF = "https://example.org/opds/catalog.json"
+LIEGE = {"latitude": 50.6326, "longitude": 5.5797}
 
 
 @pytest.fixture
@@ -42,6 +44,7 @@ def new_catalog(**changes: Any) -> dict[str, Any]:
         "coverage": "local",
         "country": "BE",
         "city": "Liège",
+        "point": LIEGE,
         "subdivisions": ["BE-WAL"],
         "languages": ["fr", "pt-BR"],
         "publication_types": ["ebook"],
@@ -66,6 +69,7 @@ def form_body(detail: dict[str, Any]) -> dict[str, Any]:
         "coverage": detail["coverage"],
         "country": country["code"] if country else None,
         "city": detail["place"]["city"],
+        "point": detail["point"],
         "subdivisions": [s["code"] for s in detail["subdivisions"]],
         "languages": [language["tag"] for language in detail["languages"]],
         "publication_types": detail["publication_types"],
@@ -135,6 +139,7 @@ async def test_a_new_catalog_is_a_draft_with_every_field_as_sent(
     assert catalog["kinds"] == ["public"]
     assert catalog["coverage"] == "local"
     assert catalog["place"]["city"] == "Liège"
+    assert catalog["point"] == LIEGE
     assert catalog["place"]["country"]["code"] == "BE"
     assert [s["code"] for s in catalog["subdivisions"]] == ["BE-WAL"]
     assert sorted(language["tag"] for language in catalog["languages"]) == ["fr", "pt-br"]
@@ -810,3 +815,92 @@ async def test_an_edit_reads_the_catalog_once(
     links = [statement for statement in seen if statement.startswith("SELECT links.")]
     assert response.status_code == 200, response.text
     assert (len(loads), len(links)) == (1, 1)
+
+
+# --- point ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        pytest.param({"point": None}, "point", id="local-without-a-point"),
+        pytest.param(
+            {"coverage": "global", "country": None, "city": None, "subdivisions": []},
+            "point",
+            id="global-with-a-point",
+        ),
+    ],
+)
+async def test_a_point_is_required_for_local_and_refused_for_global(
+    admin_client: AsyncClient, editor: str, changes: dict[str, Any], field: str
+) -> None:
+    response = await create(admin_client, new_catalog(**changes))
+
+    assert error_fields(response) == [field]
+
+
+@pytest.mark.parametrize(
+    "point",
+    [
+        pytest.param({"latitude": 90.01, "longitude": 0}, id="latitude-out-of-range"),
+        pytest.param({"latitude": 0, "longitude": -180.01}, id="longitude-out-of-range"),
+        pytest.param({"latitude": "NaN", "longitude": 0}, id="nan"),
+        pytest.param({"latitude": 0}, id="half-a-point"),
+    ],
+)
+async def test_a_malformed_point_is_refused(
+    admin_client: AsyncClient, editor: str, point: dict[str, Any]
+) -> None:
+    response = await create(admin_client, new_catalog(point=point))
+
+    assert response.status_code == 422, response.text
+    assert all(error["field"].startswith("point") for error in response.json()["errors"])
+
+
+async def test_editing_only_the_point_saves_it_and_the_same_point_changes_nothing(
+    admin_client: AsyncClient, editor: str
+) -> None:
+    catalog = (await create(admin_client, new_catalog())).json()
+    moved = {"latitude": 50.0, "longitude": 5.0}
+
+    response = await edit(admin_client, catalog["id"], {"version": 1, "point": moved})
+    assert response.status_code == 200, response.text
+    assert response.json()["version"] == 2
+    assert response.json()["point"] == moved
+
+    response = await edit(admin_client, catalog["id"], {"version": 2, "point": moved})
+    assert response.status_code == 200, response.text
+    assert response.json()["version"] == 2
+
+
+async def test_null_clears_the_point_of_a_subdivisions_catalog(
+    admin_client: AsyncClient, editor: str
+) -> None:
+    catalog = (await create(admin_client, new_catalog(coverage="subdivisions", city=None))).json()
+    assert catalog["point"] == LIEGE
+
+    response = await edit(admin_client, catalog["id"], {"version": 1, "point": None})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["point"] is None
+
+
+async def test_a_catalog_cannot_become_global_while_it_has_a_point(
+    admin_client: AsyncClient, editor: str
+) -> None:
+    catalog = (await create(admin_client, new_catalog())).json()
+
+    response = await edit(admin_client, catalog["id"], {"version": 1, "coverage": "global"})
+
+    assert "point" in error_fields(response)
+
+
+async def test_the_point_never_reaches_readers(admin_client: AsyncClient, editor: str) -> None:
+    catalog = (await create(admin_client, new_catalog(publish=True))).json()
+
+    public = (await admin_client.get(f"/catalogs/{catalog['id']}")).json()
+
+    assert "point" not in public["metadata"]
+    assert "latitude" not in json.dumps(public)
+    errors = sorted(build_schema_validator("catalog.schema.json").iter_errors(public), key=str)
+    assert not errors, [error.message for error in errors]

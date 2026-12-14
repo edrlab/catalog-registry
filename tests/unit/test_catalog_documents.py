@@ -21,3 +21,15 @@ def test_every_link_attribute_survives_the_round_trip() -> None:
     catalog = build_catalog(document, uuid.uuid4(), recommended=False)
 
     assert build_document_from_catalog(catalog)["links"] == links
+
+
+def test_the_point_survives_the_round_trip() -> None:
+    point = {"latitude": 48.8534, "longitude": 2.3488}
+    document = {
+        "metadata": {"title": "T", "kind": ["public"], "point": point},
+        "links": [{"rel": "catalog", "href": "https://example.org/opds.json"}],
+    }
+
+    catalog = build_catalog(document, uuid.uuid4(), recommended=False)
+
+    assert build_document_from_catalog(catalog)["metadata"]["point"] == point

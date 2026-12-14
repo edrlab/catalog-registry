@@ -72,6 +72,7 @@ from registry.schemas.admin import (
     MeResponse,
     Option,
     PlaceResponse,
+    Point,
     StatsResponse,
     StatusCounts,
     SubdivisionRef,
@@ -279,6 +280,7 @@ _DOCUMENT_PATHS: Mapping[str, tuple[str, ...]] = {
     "coverage": ("metadata", "coverage"),
     "country": ("metadata", "country"),
     "city": ("metadata", "city"),
+    "point": ("metadata", "point"),
     "subdivisions": ("metadata", "subdivisions"),
     "languages": ("metadata", "supportedLanguages"),
     "publication_types": ("metadata", "publicationTypes"),
@@ -560,6 +562,11 @@ async def resolve_admin_catalog_detail(
             )
             for link in detail.links
         ],
+        point=(
+            Point(latitude=detail.latitude, longitude=detail.longitude)
+            if detail.latitude is not None and detail.longitude is not None
+            else None
+        ),
         created_at=detail.created_at,
         updated_at=detail.updated_at,
         published_at=detail.published_at,

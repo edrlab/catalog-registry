@@ -122,7 +122,8 @@
         "publicationTypes": ["ebook", "comic"],
         "country": "FR",
         "city": "Lyon",
-        "coverage": "local"
+        "coverage": "local",
+        "point": {"latitude": 45.764, "longitude": 4.8357}
       },
       "links": [
         {"href": "https://example.org/fr/opds", "type": "application/opds+json", "rel": "catalog"}

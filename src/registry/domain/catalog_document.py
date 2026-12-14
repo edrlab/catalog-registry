@@ -9,6 +9,7 @@ Each problem carries its path inside the document, so the admin API can name the
 seed can still print one sentence.
 """
 
+import math
 import re
 import unicodedata
 import uuid
@@ -224,12 +225,33 @@ def build_city_problems(metadata: dict[str, Any]) -> list[DocumentProblem]:
     return []
 
 
+def build_point_problems(metadata: dict[str, Any]) -> list[DocumentProblem]:
+    """A `local` catalog needs a point, since distance from it is all its coverage says; a
+    `global` one cannot have one. Coordinates are finite: JSON Schema's bounds let NaN through.
+    One rule for the seed, `make add` and the admin API."""
+    point = metadata.get("point")
+    coverage = metadata.get("coverage")
+    path = ("metadata", "point")
+    if point is None:
+        if coverage == "local":
+            return [DocumentProblem(path, "A local catalog needs a point.")]
+        return []
+    if coverage == "global":
+        return [DocumentProblem(path, "A global catalog cannot have a point. Remove the point.")]
+    for name, limit in (("latitude", 90), ("longitude", 180)):
+        value = point.get(name)
+        if not isinstance(value, int | float) or not math.isfinite(value) or abs(value) > limit:
+            return [DocumentProblem((*path, name), f"Use a number from -{limit} to {limit}.")]
+    return []
+
+
 def build_consistency_problems(document: dict[str, Any]) -> list[DocumentProblem]:
-    """Repeats, the city and link rules: what the schema cannot see and the database would
+    """Repeats, the city, point and link rules: what the schema cannot see and the database would
     refuse or should not hold."""
     metadata = document["metadata"]
     return [
         *build_city_problems(metadata),
+        *build_point_problems(metadata),
         *_build_repeat_problems(metadata.get("kind") or (), ("metadata", "kind"), "kind"),
         *_build_repeat_problems(
             metadata.get("publicationTypes") or (),
