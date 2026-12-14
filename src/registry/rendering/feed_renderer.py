@@ -4,10 +4,11 @@ from collections.abc import Sequence
 from typing import Any
 from urllib.parse import urlencode
 
-from registry.core.constants import OPDS_CATALOG_MEDIA_TYPE
+from registry.core.constants import OPDS_REGISTRY_MEDIA_TYPE
 from registry.domain.catalog_view import CatalogLike
 from registry.domain.restrictions import NO_RESTRICTIONS, Restrictions
 from registry.rendering.catalog_renderer import render_catalog
+from registry.rendering.locate_renderer import build_locate_template_link
 from registry.rendering.search_renderer import build_search_template_link
 
 #: What the feed calls itself, matching `demo/index.json` and the `metadata.title` of
@@ -24,7 +25,7 @@ def build_self_link(base_url: str, restrictions: Restrictions = NO_RESTRICTIONS)
     query = f"?{urlencode({'restrict': restrict}, safe=',')}" if restrict else ""
     return {
         "href": f"{base_url.rstrip('/')}/{query}",
-        "type": OPDS_CATALOG_MEDIA_TYPE,
+        "type": OPDS_REGISTRY_MEDIA_TYPE,
         "rel": "self",
     }
 
@@ -41,6 +42,7 @@ def render_feed(
         "links": [
             build_self_link(base_url, restrictions),
             build_search_template_link(base_url, restrictions),
+            build_locate_template_link(base_url, restrictions),
         ],
         "catalogs": [render_catalog(catalog, base_url=base_url) for catalog in catalogs],
     }

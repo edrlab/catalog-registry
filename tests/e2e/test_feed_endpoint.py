@@ -22,7 +22,7 @@ import pytest
 from httpx import AsyncClient
 
 from registry.api.responses import OPDSResponse
-from registry.core.constants import OPDS_CATALOG_MEDIA_TYPE
+from registry.core.constants import OPDS_CATALOG_MEDIA_TYPE, OPDS_REGISTRY_MEDIA_TYPE
 from registry.schemas.feed import FeedResponse
 from tests.conftest import SEED_FILE, SEED_TITLES_IN_FILE_ORDER
 
@@ -51,7 +51,7 @@ async def test_the_content_type_is_the_opds_media_type(
 ) -> None:
     response = await client.get("/")
 
-    assert response.headers["content-type"].startswith(OPDS_CATALOG_MEDIA_TYPE)
+    assert response.headers["content-type"].startswith(OPDS_REGISTRY_MEDIA_TYPE)
 
 
 async def test_no_accept_language_returns_only_the_catalogs_with_no_language(

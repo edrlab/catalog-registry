@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Query, Request
 
-from registry.api.responses import OPDSResponse
+from registry.api.responses import OPDSFeedResponse
 from registry.domain.restrictions import RESTRICT_PATTERN, parse_restrictions
 from registry.domain.search_query import MAX_PAGE
 from registry.schemas.feed import FeedResponse
@@ -15,7 +15,7 @@ router = APIRouter(tags=["search"])
 @router.get(
     "/search",
     response_model=FeedResponse,
-    response_class=OPDSResponse,
+    response_class=OPDSFeedResponse,
     response_model_exclude_none=True,
     summary="Search the catalogs, 50 per page",
 )
@@ -24,7 +24,7 @@ async def read_search_results(
     query: str | None = None,
     page: int = Query(default=1, ge=1, le=MAX_PAGE),
     restrict: str | None = Query(default=None, pattern=RESTRICT_PATTERN),
-) -> OPDSResponse:
+) -> OPDSFeedResponse:
     results = await resolve_search(
         request.app.state.open_catalog_searcher,
         query=query,
@@ -32,4 +32,4 @@ async def read_search_results(
         base_url=request.app.state.settings.base_url,
         restrictions=parse_restrictions(restrict),
     )
-    return OPDSResponse(content=results)
+    return OPDSFeedResponse(content=results)

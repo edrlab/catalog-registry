@@ -28,6 +28,7 @@ def feed_body(*, search_link: bool = True, catalogs: int = 3) -> dict[str, Any]:
     links: list[dict[str, Any]] = [{"rel": "self", "href": "http://x/"}]
     if search_link:
         links.append({"rel": "search", "href": "http://x/search{?query}", "templated": True})
+    links.append({"rel": "locate", "href": "http://x/locate{?lat,lon}", "templated": True})
     return {
         "metadata": {"title": "Registry"},
         "links": links,
@@ -41,7 +42,10 @@ def answer(
     body: dict[str, Any], offered: str | None, *, status: int = 200, vary: bool = True
 ) -> Reply:
     raw = json.dumps(body).encode()
-    headers = {"content-type": "application/opds+json", "x-content-type-options": "nosniff"}
+    headers = {
+        "content-type": "application/opds-registry+json",
+        "x-content-type-options": "nosniff",
+    }
     if vary:
         headers["vary"] = "Accept-Encoding"
     coding = choose_encoding(offered) if len(raw) >= 1024 else None
@@ -84,6 +88,9 @@ class FakeRegistry:
             return Reply(200 if self.relay else 404, {}, b"{}")
         if url.path.startswith("/catalogs/"):
             return answer({"title": "Not Found"}, offered, status=404)
+        if url.path == "/locate":
+            status = 200 if ("lat" in params) == ("lon" in params) else 422
+            return answer(feed_body(), offered, status=status)
         if url.path == "/search":
             if params.get("page") == ["0"]:
                 return answer({"title": "Unprocessable"}, offered, status=422)

@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from registry.api.compression import CompressionMiddleware, configure_client_log
 from registry.api.exception_handlers import register_exception_handlers
 from registry.api.middleware import PublicCorsMiddleware, ResponseHeadersMiddleware
-from registry.api.routes import admin, catalogs, dev, feed, health, search
+from registry.api.routes import admin, catalogs, dev, feed, health, locate, search
 from registry.core.config import Settings
 from registry.db.session import (
     build_read_engine,
@@ -152,6 +152,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(feed.router)
     app.include_router(catalogs.router)
     app.include_router(search.router)
+    app.include_router(locate.router)
     app.include_router(health.router)
     # The admin routes are described in the schema only locally; deployed, /openapi.json is public.
     app.include_router(admin.router, include_in_schema=resolved.environment == "local")

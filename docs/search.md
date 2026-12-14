@@ -156,8 +156,8 @@ cannot use: `opds` keeps catalogs with a `catalog` link of type `application/opd
 drops those with `open` among their kinds, `no-audiobook` drops those whose publication types are
 audiobook and nothing else (mixed catalogs and catalogs with no types stay). The total, the pages
 and every page link follow the restriction, and the ranking is untouched. Each is a column test on
-`catalog_search` in the same single statement; the top-level feed applies the same three rules in
-Python (`registry/domain/restrictions.py`). At a million catalogs a restriction that removes most
+`catalog_search` in the same single statement; the top-level feed and `/locate` apply the same three
+rules in Python (`registry/domain/restrictions.py`). At a million catalogs a restriction that removes most
 hits will cost more; that is not measured yet.
 
 ## Known limits

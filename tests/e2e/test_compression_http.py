@@ -162,7 +162,7 @@ async def test_security_and_request_id_headers_survive_compression(
 
     assert headers["x-content-type-options"] == "nosniff"
     assert headers["x-request-id"]
-    assert headers["content-type"].startswith("application/opds-catalog+json")
+    assert headers["content-type"].startswith("application/opds-registry+json")
 
 
 async def test_a_search_page_is_compressed_too(

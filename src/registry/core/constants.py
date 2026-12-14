@@ -2,11 +2,15 @@
 
 from typing import Final
 
-#: the media type of every OPDS response this service emits.
+#: A single catalog: the `/catalogs/{id}` response and every `self` link to one.
 OPDS_CATALOG_MEDIA_TYPE: Final = "application/opds-catalog+json"
 
-#: The media type `demo/search.json` uses for the search feed and its links. The top-level
-#: feed's own links keep `OPDS_CATALOG_MEDIA_TYPE`.
+#: The registry's lists of catalogs: the top-level feed, `/search` and `/locate`, both the
+#: responses and the links to them. One media type per JSON schema, so a client can tell a list
+#: from a single catalog before reading the body.
+OPDS_REGISTRY_MEDIA_TYPE: Final = "application/opds-registry+json"
+
+#: An OPDS 2.0 feed: what a library's `catalog` link points at, checked by `restrict=opds`.
 OPDS_JSON_MEDIA_TYPE: Final = "application/opds+json"
 
 #: RFC 9457, the media type of every error response.

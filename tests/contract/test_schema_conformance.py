@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from registry.cli.seed import import_catalog_document
 from registry.core.config import Settings
-from registry.core.constants import OPDS_CATALOG_MEDIA_TYPE
+from registry.core.constants import OPDS_CATALOG_MEDIA_TYPE, OPDS_REGISTRY_MEDIA_TYPE
 from registry.core.schema_validation import build_schema_validator
 from registry.main import create_app
 
@@ -141,9 +141,12 @@ def test_the_openapi_document_describes_every_opds_response() -> None:
     )
     spec = create_app(settings).openapi()
 
-    for path, model in (("/", "FeedResponse"), ("/catalogs/{catalog_id}", "CatalogResponse")):
+    for path, model, media_type in (
+        ("/", "FeedResponse", OPDS_REGISTRY_MEDIA_TYPE),
+        ("/search", "FeedResponse", OPDS_REGISTRY_MEDIA_TYPE),
+        ("/locate", "FeedResponse", OPDS_REGISTRY_MEDIA_TYPE),
+        ("/catalogs/{catalog_id}", "CatalogResponse", OPDS_CATALOG_MEDIA_TYPE),
+    ):
         content = spec["paths"][path]["get"]["responses"]["200"]["content"]
-        assert OPDS_CATALOG_MEDIA_TYPE in content, f"{path} is not documented as OPDS"
-        assert content[OPDS_CATALOG_MEDIA_TYPE]["schema"] == {
-            "$ref": f"#/components/schemas/{model}"
-        }
+        assert media_type in content, f"{path} is not documented as {media_type}"
+        assert content[media_type]["schema"] == {"$ref": f"#/components/schemas/{model}"}

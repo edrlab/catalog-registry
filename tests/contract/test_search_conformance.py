@@ -12,7 +12,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from registry.core.constants import OPDS_CATALOG_MEDIA_TYPE
+from registry.core.constants import OPDS_REGISTRY_MEDIA_TYPE
 from tests.search_helpers import assert_valid_catalog, assert_valid_feed
 
 pytestmark = pytest.mark.contract
@@ -149,5 +149,5 @@ async def test_the_search_response_is_an_opds_catalog_with_the_security_headers(
 ) -> None:
     response = await client.get("/search", params={"query": "paris"})
 
-    assert response.headers["content-type"].startswith(OPDS_CATALOG_MEDIA_TYPE)
+    assert response.headers["content-type"].startswith(OPDS_REGISTRY_MEDIA_TYPE)
     assert response.headers["x-content-type-options"] == "nosniff"
