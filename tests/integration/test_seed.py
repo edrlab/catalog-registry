@@ -925,11 +925,11 @@ async def test_a_re_seed_bumps_the_version(db_session: AsyncSession) -> None:
     catalog, so it must move the version too, or an editor's open page overwrites it silently."""
     await seed_catalogs(db_session, SEED_FILE)
     await db_session.commit()
-    before = dict((await db_session.execute(select(Catalog.id, Catalog.version))).tuples().all())
+    before = dict((await db_session.execute(select(Catalog.id, Catalog.version))).all())
 
     await seed_catalogs(db_session, SEED_FILE)
     await db_session.commit()
-    after = dict((await db_session.execute(select(Catalog.id, Catalog.version))).tuples().all())
+    after = dict((await db_session.execute(select(Catalog.id, Catalog.version))).all())
 
     assert after == {catalog_id: version + 1 for catalog_id, version in before.items()}
 

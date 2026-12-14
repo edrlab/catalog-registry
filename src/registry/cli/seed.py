@@ -332,7 +332,7 @@ async def assert_places_are_known(
             Subdivision.code.in_(subdivisions)
         ),
     )
-    known = dict((await session.execute(statement)).tuples().all())
+    known = dict((await session.execute(statement)).all())
 
     if unknown := [
         f"{item['title']} ({item['country']})"
