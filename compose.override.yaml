@@ -30,6 +30,9 @@ services:
       - ./src:/app/src:ro
       - ./migrations:/app/migrations:ro
       - ./data:/app/data:ro
+      # The generated seed-input schema checks every catalog write, so a change to it must reach
+      # the running app without a rebuild, like the code.
+      - ./schema:/app/schema:ro
     ports: ["127.0.0.1:8000:8000"]
     environment:
       REGISTRY_ENVIRONMENT: local
