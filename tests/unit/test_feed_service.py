@@ -131,7 +131,7 @@ async def test_the_self_link_is_absolute_and_built_from_the_base_url() -> None:
 
     assert feed["links"][0] == {
         "href": "https://example.org/",
-        "type": "application/opds-catalog+json",
+        "type": "application/opds-registry+json",
         "rel": "self",
     }
 

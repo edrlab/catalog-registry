@@ -324,9 +324,12 @@ function renderRows(){
 function leavesConsole(l){return !rels(l).includes('self')&&(!DEV.fetch||!/opds|json/.test(l.type||''))}
 function openLink(l){
   let href=l.href;
-  if(l.templated){
-    const v=(href.match(/\{\?([^,}]+)/)||[,'query'])[1],q=prompt('Search for:');if(!q)return;
-    href=href.replace(/\{\?[^}]*\}/,'?'+v+'='+encodeURIComponent(q));
+  // RFC 6570 form-style query: `{?a,b}` starts the query, `{&a,b}` continues one. Ask for each variable; a blank one is left out.
+  const t=l.templated&&href.match(/\{([?&])([^}]*)\}/);
+  if(t){
+    const pairs=[];
+    for(const n of t[2].split(',')){const q=prompt(n==='query'?'Search for:':n+':');if(q===null)return;if(q)pairs.push(n+'='+encodeURIComponent(q))}
+    href=href.replace(t[0],pairs.length?t[1]+pairs.join('&'):'');
   }
   const u=new URL(href,baseUrl());
   if(leavesConsole(l)){window.open(u.href,'_blank','noopener,noreferrer');return}

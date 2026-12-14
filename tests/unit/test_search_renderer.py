@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from registry.core.constants import OPDS_JSON_MEDIA_TYPE
+from registry.core.constants import OPDS_REGISTRY_MEDIA_TYPE
 from registry.core.errors import ReadTimeoutError, RegistryError
 from registry.domain.restrictions import Restrictions
 from registry.domain.search_query import MAX_PAGE, MAX_RESULTS, PAGE_SIZE
@@ -201,7 +201,7 @@ def test_a_base_url_with_or_without_a_trailing_slash_gives_the_same_links() -> N
 def test_the_template_link_is_a_templated_search_link() -> None:
     assert build_search_template_link("https://example.org/") == {
         "href": "https://example.org/search{?query}",
-        "type": OPDS_JSON_MEDIA_TYPE,
+        "type": OPDS_REGISTRY_MEDIA_TYPE,
         "rel": "search",
         "templated": True,
     }
@@ -209,7 +209,7 @@ def test_the_template_link_is_a_templated_search_link() -> None:
 
 def test_every_link_carries_the_opds_media_type() -> None:
     for link in render(total=500, page=2)["links"]:
-        assert link["type"] == OPDS_JSON_MEDIA_TYPE
+        assert link["type"] == OPDS_REGISTRY_MEDIA_TYPE
 
 
 def test_the_feed_title_is_search_results() -> None:

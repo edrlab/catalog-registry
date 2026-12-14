@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 
 from registry.api.responses import OPDSResponse
-from registry.core.constants import OPDS_CATALOG_MEDIA_TYPE
+from registry.core.constants import OPDS_REGISTRY_MEDIA_TYPE
 from registry.core.schema_validation import build_schema_validator
 from registry.schemas.feed import FeedResponse
 from tests.search_helpers import assert_valid_feed
@@ -27,7 +27,7 @@ async def test_a_search_finds_a_catalog_by_a_place_name_in_another_language(
     response = await client.get("/search", params={"query": "wallis"})
 
     assert response.status_code == 200
-    assert response.headers["content-type"].startswith(OPDS_CATALOG_MEDIA_TYPE)
+    assert response.headers["content-type"].startswith(OPDS_REGISTRY_MEDIA_TYPE)
     body = response.json()
     assert [c["metadata"]["title"] for c in body["catalogs"]] == ["Médiathèque Valais"]
     assert body["metadata"] == {
@@ -62,7 +62,7 @@ async def test_the_links_of_a_single_page_result(
     assert by_rel["first"]["href"] == by_rel["self"]["href"]
     assert by_rel["search"] == {
         "href": "http://testserver/search{?query}",
-        "type": "application/opds+json",
+        "type": "application/opds-registry+json",
         "rel": "search",
         "templated": True,
     }

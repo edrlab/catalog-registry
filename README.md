@@ -57,9 +57,10 @@ not the `*.run.app` address, for anything a reader device uses.
 
 | Endpoint | |
 |---|---|
-| `GET /?restrict=` | The top-level feed, `application/opds-catalog+json`, ranked by `Accept-Language`. See [Restricting](#restricting-the-feed-and-search) |
+| `GET /?restrict=` | The top-level feed, `application/opds-registry+json`, ranked by `Accept-Language`. See [Restricting](#restricting-the-feed-and-search) |
 | `GET /search?query=&page=&restrict=` | Search, 50 per page and at most 100 results (`page` is 1 or 2), same media type. An empty query returns an empty feed |
-| `GET /catalogs/{id}` | One catalog. 404 problem+json if unknown, 422 if the uuid is malformed |
+| `GET /locate?lat=&lon=&restrict=` | Catalogs for a place, same media type. WGS84 decimal degrees, both or neither; anything else is 422. For now it returns every recommended catalog the restrictions allow, whatever the place |
+| `GET /catalogs/{id}` | One catalog, `application/opds-catalog+json`. 404 problem+json if unknown, 422 if the uuid is malformed |
 | `GET /dev` | The console. Reading a library's own feed from it works only on a local run |
 | `GET /health/live` | Liveness. Does not touch the database |
 | `GET /health/ready` | Readiness. 503 when the database is unreachable |
@@ -81,6 +82,7 @@ make live-check URL=https://registry.thoriumreader.com ARGS="--deployed"
 |---|---|
 | [`docs/development.md`](docs/development.md) | Setup, the daily loop, configuration, migrations, the seed, testing, benchmarks, troubleshooting |
 | [`docs/search.md`](docs/search.md) | The query syntax, ordering, paging, reference data and operating notes |
+| [`docs/locate.md`](docs/locate.md) | `/locate`: catalogs for a reader's place, its parameters, link and media types |
 | [`docs/performance.md`](docs/performance.md) | Why a search is one database round trip, how to measure it, what compression each client gets |
 | [`docs/search-test-cases.md`](docs/search-test-cases.md) | The searches used to check search and how to run them (`make search-score`) |
 | [`docs/importing.md`](docs/importing.md) | `make add`: import a catalog from its live OPDS feed |
@@ -99,7 +101,7 @@ make live-check URL=https://registry.thoriumreader.com ARGS="--deployed"
 ## Restricting the feed and search
 
 Some apps and devices cannot use every catalog (no browser, or libraries only). They add one query
-param to `/` and `/search`, a comma-separated list:
+param to `/`, `/search` and `/locate`, a comma-separated list:
 
 | `restrict=` | Keeps |
 |---|---|
@@ -115,7 +117,7 @@ curl -s 'http://localhost:8000/?restrict=no-audiobook'
 ```
 
 A restriction only removes catalogs, never reorders them. The registry's own links keep it (the
-feed's `self` and `search` links, and every page link of a search), so a client stays inside its
+feed's `self`, `search` and `locate` links, and every page link of a search), so a client stays inside its
 restricted view. An unknown value is a 422. The console has a box for each.
 
 ## Language ranking

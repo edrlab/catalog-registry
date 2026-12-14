@@ -155,6 +155,12 @@ def run_smoke_checks(get: Get, *, deployed: bool = False) -> list[Check]:
             str(search_link),
         )
         check(
+            "the feed is application/opds-registry+json",
+            feed.headers.get("content-type", "").startswith("application/opds-registry+json"),
+            f"Content-Type is {feed.headers.get('content-type')!r}",
+        )
+        check("the feed advertises locate", "locate" in rels, f"links are {sorted(rels)}")
+        check(
             "the feed varies on Accept-Encoding",
             "accept-encoding" in feed.headers.get("vary", "").lower(),
             f"Vary is {feed.headers.get('vary')!r}",
@@ -186,6 +192,14 @@ def run_smoke_checks(get: Get, *, deployed: bool = False) -> list[Check]:
     )
     beyond = get(search_path("paris", 0), PLAIN)
     check("page 0 is refused with 422", beyond.status == UNPROCESSABLE, f"HTTP {beyond.status}")
+    located = get("/locate?lat=48.85&lon=2.35", PLAIN)
+    check("/locate answers a position", located.status == OK, f"HTTP {located.status}")
+    half = get("/locate?lat=48.85", PLAIN)
+    check(
+        "/locate refuses one coordinate with 422",
+        half.status == UNPROCESSABLE,
+        f"HTTP {half.status}",
+    )
     console = get("/dev", PLAIN)
     check(
         "the console page answers",

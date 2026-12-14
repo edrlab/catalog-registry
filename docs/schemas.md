@@ -263,6 +263,7 @@ one of them was wrong within a single branch.
 | | → `test_the_demo_fixtures_validate` | Every `demo/catalogs/*.json` validates |
 | | `validate_fixtures.py` → `FIXTURE_SCHEMAS` | The same fixture check, as a CI job |
 | `feed.schema.json` | `test_schema_conformance.py` → `test_the_top_level_feed_validates_against_feed_schema`, `test_an_empty_feed_still_validates` | The live feed response validates, seeded and empty |
+| | `test_locate_endpoint.py` → `test_a_valid_request_is_a_valid_feed_of_the_recommended_catalogs` | **`GET /locate`** validates, with and without a position and restricted |
 | | `generate_seed_schema.py` → `build_seed_schema` | The base the relaxed schema is derived from |
 | | `test_seed.py` → `test_the_seed_input_is_rejected_by_the_published_schema` | Asserts the seed file **fails** it, the tripwire |
 | | `validate_fixtures.py` → `FIXTURE_SCHEMAS` | `demo/index.json` and `demo/search.json` validate |

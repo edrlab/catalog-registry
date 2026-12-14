@@ -1,4 +1,4 @@
-"""`restrict` on `GET /` and `GET /search`, over the real ASGI path (issue #17).
+"""`restrict` on `GET /`, `GET /search` and `GET /locate`, over the real ASGI path (issue #17).
 
 Both data sets are loaded: `recommended.json` (every catalog `open`, only Project Gutenberg with
 an OPDS 2.0 link) and `libraries.json` (`public`, most with OPDS). The expected result of each
@@ -106,6 +106,7 @@ async def test_the_feed_links_keep_the_restriction(
 
     assert hrefs["self"] == "http://testserver/?restrict=opds,no-open"
     assert hrefs["search"] == "http://testserver/search?restrict=opds,no-open{&query}"
+    assert hrefs["locate"] == "http://testserver/locate?restrict=opds,no-open{&lat,lon}"
 
 
 @pytest.mark.parametrize("query", QUERIES)
@@ -154,7 +155,7 @@ async def test_a_restriction_that_removes_everything_is_an_empty_valid_feed(
     assert body["metadata"]["numberOfItems"] == 0
 
 
-@pytest.mark.parametrize("path", ["/", "/search?query=paris"])
+@pytest.mark.parametrize("path", ["/", "/search?query=paris", "/locate"])
 @pytest.mark.parametrize("value", ["opsd", "OPDS", "opds,", "all", "opds, no-open"])
 async def test_an_unknown_restriction_is_a_422(client: AsyncClient, path: str, value: str) -> None:
     response = await client.get(path, params={"restrict": value})

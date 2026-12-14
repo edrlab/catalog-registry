@@ -7,7 +7,7 @@ fails on.
 
 from fastapi import APIRouter, Header, Query, Request
 
-from registry.api.responses import OPDSResponse
+from registry.api.responses import OPDSFeedResponse
 from registry.domain.restrictions import RESTRICT_PATTERN, parse_restrictions
 from registry.schemas.feed import FeedResponse
 from registry.services.feed_service import resolve_top_level_feed
@@ -19,7 +19,7 @@ router = APIRouter(tags=["feed"])
 @router.get(
     "/",
     response_model=FeedResponse,
-    response_class=OPDSResponse,
+    response_class=OPDSFeedResponse,
     response_model_exclude_none=True,
     summary="The recommended catalogs, filtered by Accept-Language",
 )
@@ -27,7 +27,7 @@ async def read_top_level_feed(
     request: Request,
     accept_language: str | None = Header(default=None),
     restrict: str | None = Query(default=None, pattern=RESTRICT_PATTERN),
-) -> OPDSResponse:
+) -> OPDSFeedResponse:
     async with request.app.state.open_catalog_reader() as reader:
         feed = await resolve_top_level_feed(
             reader,
@@ -35,4 +35,4 @@ async def read_top_level_feed(
             base_url=request.app.state.settings.base_url,
             restrictions=parse_restrictions(restrict),
         )
-    return OPDSResponse(content=feed)
+    return OPDSFeedResponse(content=feed)

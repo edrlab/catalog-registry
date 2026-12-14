@@ -1,4 +1,4 @@
-"""The response class every OPDS endpoint uses.
+"""The response classes the OPDS endpoints use.
 
 The endpoints return the rendered document wrapped in this class. FastAPI passes a `Response`
 through untouched, so the document is not validated and dumped a second time through
@@ -12,8 +12,16 @@ Each endpoint also answers HEAD (RFC 9110 §9.3.2) through a second route with
 
 from fastapi.responses import JSONResponse
 
-from registry.core.constants import OPDS_CATALOG_MEDIA_TYPE
+from registry.core.constants import OPDS_CATALOG_MEDIA_TYPE, OPDS_REGISTRY_MEDIA_TYPE
 
 
 class OPDSResponse(JSONResponse):
+    """A single catalog."""
+
     media_type = OPDS_CATALOG_MEDIA_TYPE
+
+
+class OPDSFeedResponse(JSONResponse):
+    """A list of catalogs: the top-level feed, search results, location results."""
+
+    media_type = OPDS_REGISTRY_MEDIA_TYPE

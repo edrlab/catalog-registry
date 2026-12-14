@@ -7,7 +7,7 @@ search result can never carry a field the feed would not.
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from registry.core.constants import OPDS_JSON_MEDIA_TYPE
+from registry.core.constants import OPDS_REGISTRY_MEDIA_TYPE
 from registry.domain.restrictions import NO_RESTRICTIONS, Restrictions
 from registry.domain.search_query import MAX_PAGE
 from registry.rendering.catalog_renderer import render_catalog
@@ -31,7 +31,7 @@ def build_search_template_link(
     )
     return {
         "href": f"{base_url.rstrip('/')}{template}",
-        "type": OPDS_JSON_MEDIA_TYPE,
+        "type": OPDS_REGISTRY_MEDIA_TYPE,
         "rel": "search",
         "templated": True,
     }
@@ -48,7 +48,7 @@ def _page_href(base_url: str, query: str, page: int, restrictions: Restrictions)
 
 
 def _link(rel: str, href: str) -> dict[str, Any]:
-    return {"href": href, "type": OPDS_JSON_MEDIA_TYPE, "rel": rel}
+    return {"href": href, "type": OPDS_REGISTRY_MEDIA_TYPE, "rel": rel}
 
 
 def render_search_results(
