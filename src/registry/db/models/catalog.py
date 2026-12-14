@@ -19,6 +19,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    SmallInteger,
     String,
     Text,
     func,
@@ -117,7 +118,9 @@ class Catalog(Base):
         cascade="all, delete-orphan", lazy="raise_on_sql"
     )
     languages: Mapped[list["CatalogLanguageRow"]] = relationship(
-        cascade="all, delete-orphan", lazy="raise_on_sql"
+        cascade="all, delete-orphan",
+        lazy="raise_on_sql",
+        order_by="(CatalogLanguageRow.position, CatalogLanguageRow.language_tag)",
     )
     subdivisions: Mapped[list["CatalogSubdivisionRow"]] = relationship(
         cascade="all, delete-orphan", lazy="raise_on_sql"
@@ -167,6 +170,8 @@ class CatalogLanguageRow(Base):
     )
     #: RFC 5646's practical maximum for a well-formed tag. A sanity bound, not a business rule.
     language_tag: Mapped[str] = mapped_column(String(35), primary_key=True)
+    #: The editor's order, 0 first: a reading app cannot tell which language matters most.
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
 
 
 class CatalogSubdivisionRow(Base):

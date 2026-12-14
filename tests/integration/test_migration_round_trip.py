@@ -278,7 +278,9 @@ async def test_each_step_after_tin_downgrades_to_exactly_what_it_upgraded_from(
     own: one up, one down, compare."""
     steps = revisions_after(TIN)
     assert steps[:2] == ["06d8bef33737", "e16d69989d0d"]
-    alembic(scratch_url, "upgrade", TIN)
+    # Seeded at the head, then stepped down: the seed writes through today's models, which name
+    # columns an older revision does not have.
+    alembic(scratch_url, "upgrade", "head")
     engine = create_async_engine(scratch_url)
     try:
         async with async_sessionmaker(engine, expire_on_commit=False)() as session:
@@ -302,6 +304,7 @@ async def test_each_step_after_tin_downgrades_to_exactly_what_it_upgraded_from(
             }
             await import_feed_document(session, feed, source="test")
             await session.commit()
+        alembic(scratch_url, "downgrade", TIN)
 
         for after in steps:
             schema_before = await snapshot(engine, SCHEMA_QUERIES)

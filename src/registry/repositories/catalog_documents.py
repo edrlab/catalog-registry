@@ -61,8 +61,8 @@ def build_catalog(document: dict[str, Any], catalog_id: uuid.UUID, *, recommende
         # the published pattern accepts either case because the spec does. Country and
         # subdivision codes are *not* folded; their patterns admit uppercase only.
         languages=[
-            CatalogLanguageRow(language_tag=normalise_language_tag(value))
-            for value in metadata.get("supportedLanguages", ())
+            CatalogLanguageRow(language_tag=normalise_language_tag(value), position=position)
+            for position, value in enumerate(metadata.get("supportedLanguages", ()))
         ],
         # Uppercase already, for the same reason as `country_code` above.
         subdivisions=[

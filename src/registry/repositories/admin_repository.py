@@ -100,7 +100,7 @@ _ROW_COLUMNS: Final = """
        (SELECT n.name FROM catalog_subdivisions s
           JOIN subdivision_names n ON n.subdivision_code = s.subdivision_code AND n.language_tag = 'en'
          WHERE s.catalog_id = c.id ORDER BY s.subdivision_code, n.name LIMIT 1) AS subdivision,
-       (SELECT coalesce(array_agg(l.language_tag ORDER BY l.language_tag), '{}')
+       (SELECT coalesce(array_agg(l.language_tag ORDER BY l.position, l.language_tag), '{}')
           FROM catalog_languages l WHERE l.catalog_id = c.id) AS languages"""
 
 #: `m` is the filtered set; the heavy columns are read only for the page. The first host in the

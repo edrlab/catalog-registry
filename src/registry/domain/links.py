@@ -22,6 +22,9 @@ LINK_REL_PRIORITY = MappingProxyType(
         LinkRel.PROFILE: 5,
         LinkRel.ALTERNATE: 6,
         LinkRel.ICON: 7,
+        LinkRel.REGISTER: 8,
+        LinkRel.HELP: 9,
+        LinkRel.CONTACT: 10,
     }
 )
 

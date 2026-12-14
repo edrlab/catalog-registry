@@ -50,7 +50,7 @@ Two behaviours worth knowing before you fill these in:
 ## What it does with the links
 
 The URL you typed becomes the `catalog` link. The rest come from the feed, mapped onto the
-registry's eight rels:
+registry's eleven rels:
 
 A link's `rel` may be a string or an array, and an array may name relations this registry does
 not store. Those are skipped, and the rest are kept: `["catalog", "start"]` stores one
@@ -61,7 +61,7 @@ not store. Those are skipped, and the rest are kept: `["catalog", "start"]` stor
 | *the URL you typed* | `catalog` |
 | `shelf`, or `http://opds-spec.org/shelf` | `shelf` |
 | `search` | `search`, `templated` preserved |
-| `profile`, `icon`, `alternate`, `authenticate` | unchanged |
+| `profile`, `icon`, `alternate`, `authenticate`, `register`, `help`, `contact` | unchanged; only http and https links, so a feed's `mailto:` or `tel:` contact is dropped |
 | anything else, `self` and paging rels included | dropped |
 
 \* **`--subdivision` only accepts codes already in the `subdivisions` table.** That table is

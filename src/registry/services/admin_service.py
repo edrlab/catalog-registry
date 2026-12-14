@@ -310,9 +310,10 @@ def _apply_fields(document: dict[str, Any], fields: Mapping[str, Any]) -> dict[s
 
 def _comparable(document: dict[str, Any]) -> tuple[Any, ...]:
     """*document* with list order and language case ignored: an edit form sends every field back,
-    in its own order, and a save that changed nothing must keep the version."""
+    in its own order, and a save that changed nothing must keep the version. Languages keep their
+    order, since reordering them is an edit."""
     metadata = {
-        key: sorted(normalise_language_tag(tag) for tag in value)
+        key: [normalise_language_tag(tag) for tag in value]
         if key == "supportedLanguages"
         else sorted(value)
         if isinstance(value, list)
