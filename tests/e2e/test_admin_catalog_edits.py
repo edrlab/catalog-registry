@@ -272,6 +272,14 @@ async def test_a_subdivision_must_be_in_the_catalogs_country(
         ({"links": [{"rel": "icon", "href": "https://example.org/i.png"}]}, ["links"]),
         ({"links": [{"rel": "catalog", "href": "javascript:alert(1)"}]}, ["links.0.href"]),
         ({"links": [{"rel": "catalog", "href": "/relative"}]}, ["links.0.href"]),
+        (
+            {"links": [{"rel": "catalog", "href": HREF}, {"rel": "help", "href": "mailto:a@b.be"}]},
+            ["links.1.href"],
+        ),
+        (
+            {"links": [{"rel": "catalog", "href": HREF}, {"rel": "contact", "href": "tel:0123"}]},
+            ["links.1.href"],
+        ),
         ({"links": [{"rel": "self", "href": HREF}]}, ["links.0.rel"]),
         ({"links": [{"rel": "catalog", "href": HREF, "templated": True}]}, ["links.0.templated"]),
         (
@@ -417,13 +425,48 @@ async def test_an_edit_that_changes_nothing_keeps_the_version(
 ) -> None:
     catalog = (await create(admin_client, new_catalog())).json()
     body = form_body(catalog)
-    body["languages"] = ["PT-br", "fr"]
+    body["languages"] = ["FR", "PT-br"]
     body["links"].reverse()
 
     response = await edit(admin_client, catalog["id"], body)
 
     assert response.status_code == 200
     assert response.json()["version"] == 1
+
+
+async def test_reordering_the_languages_is_an_edit_that_keeps_the_new_order(
+    admin_client: AsyncClient, editor: str
+) -> None:
+    catalog = (await create(admin_client, new_catalog(languages=["nl", "fr", "en"]))).json()
+    assert [language["tag"] for language in catalog["languages"]] == ["nl", "fr", "en"]
+    body = form_body(catalog)
+    body["languages"] = ["en", "nl", "fr"]
+
+    response = await edit(admin_client, catalog["id"], body)
+
+    assert response.status_code == 200
+    assert response.json()["version"] == 2
+    assert [language["tag"] for language in response.json()["languages"]] == ["en", "nl", "fr"]
+
+
+async def test_register_help_and_contact_links_are_saved(
+    admin_client: AsyncClient, editor: str
+) -> None:
+    added = [
+        {"rel": "register", "href": "https://example.org/join", "type": "text/html"},
+        {"rel": "help", "href": "https://example.org/help", "type": "text/html"},
+        {"rel": "contact", "href": "https://example.org/contact", "type": "text/html"},
+        {"rel": "contact", "href": "mailto:library@example.org"},
+        {"rel": "contact", "href": "tel:+3225195311"},
+    ]
+    body = new_catalog()
+    body["links"] = [*body["links"], *added]
+
+    response = await create(admin_client, body)
+
+    assert response.status_code == 201, response.text
+    saved = {(link["rel"], link["href"]) for link in response.json()["links"]}
+    assert {(link["rel"], link["href"]) for link in added} <= saved
 
 
 @pytest.mark.parametrize("field", ["name", "color", "kinds", "links", "subdivisions", "languages"])

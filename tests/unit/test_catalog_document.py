@@ -162,3 +162,65 @@ def test_the_admin_api_and_the_seed_derive_the_same_id() -> None:
     assert build_identity_href(doc) == HREF
     assert build_catalog_id(HREF) == uuid.uuid5(uuid.NAMESPACE_URL, HREF)
     assert resolve_catalog_id(doc, HREF) == build_catalog_id(HREF)
+
+
+CONTACT_PROBLEM = (
+    "Must be an http or https URL, mailto: with one email address,"
+    " or tel: with an international number such as tel:+33123456789"
+)
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://example.org/contact",
+        "mailto:library@example.org",
+        "MAILTO:first.last@library.example.be",
+        "tel:+33123456789",
+        "tel:+32-2-519-53-11",
+        "tel:+1(202)707.5000",
+    ],
+)
+def test_a_contact_link_is_a_web_page_an_email_or_a_phone(href: str) -> None:
+    doc = document([{"rel": "catalog", "href": HREF}, {"rel": "contact", "href": href}])
+
+    assert problems(doc) == []
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "mailto:library",
+        "mailto:a@example.org,b@example.org",
+        "mailto:a,b@example.org",
+        "mailto:a;b@example.org",
+        "mailto:library@example.org;",
+        "mailto:library@example.org?subject=Hi",
+        "mailto:",
+        "tel:0123456789",
+        "tel:+33",
+        "tel:+1234567890123456",
+        "tel:+33 1 23 45 67 89",
+        "tel:+33123456789;ext=1",
+        "javascript:alert(1)",
+        "sms:+33123456789",
+    ],
+)
+def test_a_contact_link_refuses_anything_else(href: str) -> None:
+    doc = document([{"rel": "catalog", "href": HREF}, {"rel": "contact", "href": href}])
+
+    assert problems(doc) == [(("links", 1, "href"), CONTACT_PROBLEM)]
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        {"rel": "help", "href": "mailto:library@example.org"},
+        {"rel": "register", "href": "tel:+33123456789"},
+        {"rel": ["contact", "help"], "href": "mailto:library@example.org"},
+    ],
+)
+def test_only_a_contact_link_may_be_an_email_or_a_phone(link: dict[str, Any]) -> None:
+    doc = document([{"rel": "catalog", "href": HREF}, link])
+
+    assert problems(doc) == [(("links", 1, "href"), "Must be an http or https URL")]

@@ -292,8 +292,24 @@ LanguageTag = Annotated[str, StringConstraints(max_length=35, pattern=_NO_NUL)]
 
 class LinkInput(AdminModel):
     #: `self` is the registry's own URL, built when the catalog is served.
-    rel: Literal["catalog", "shelf", "icon", "authenticate", "alternate", "profile", "search"]
-    href: Href
+    rel: Literal[
+        "catalog",
+        "shelf",
+        "icon",
+        "authenticate",
+        "alternate",
+        "profile",
+        "search",
+        "register",
+        "contact",
+        "help",
+    ]
+    #: Checked with the whole document, since the rule depends on `rel`; stated here for clients.
+    href: Href = Field(
+        description="An absolute http or https URL. A `contact` link may instead be `mailto:` with "
+        "one email address, or `tel:+` with an international number (7 to 15 digits; `-`, `.`, "
+        "`(`, `)` allowed, no spaces). Stored exactly as sent."
+    )
     type: MediaType | None = None
     title: ShortText | None = None
     templated: StrictBool = False

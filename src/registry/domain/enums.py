@@ -55,6 +55,9 @@ class LinkRel(StrEnum):
     ALTERNATE = "alternate"
     PROFILE = "profile"
     SEARCH = "search"
+    REGISTER = "register"
+    CONTACT = "contact"
+    HELP = "help"
 
 
 class CatalogStatus(StrEnum):

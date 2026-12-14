@@ -50,6 +50,20 @@ MAX_HREF_BYTES = 2048
 
 #: An absolute web URL. Anything else (`javascript:`, a relative path) would reach every reader.
 _WEB_URL = re.compile(r"https?://[^\s/]", re.IGNORECASE)
+#: A `contact` link may also be one email address or one phone number. The phone is international
+#: (RFC 3966's global form, E.164's 15 digits at most): readers call from any country.
+#: One address: none of `,` `;` (a list), `?` `#` (headers, fragment), `/` `:` or whitespace.
+_EMAIL = re.compile(r"mailto:[^@\s/?#:,;]+@[^@\s/?#:,;]+\.[^@\s/?#:,;.]+", re.IGNORECASE)
+_PHONE = re.compile(r"tel:\+[0-9][0-9.()\-]*[0-9]", re.IGNORECASE)
+#: E.164: a country code and a number, 15 digits at most; fewer than 7 is no real number.
+_PHONE_DIGITS = range(7, 16)
+
+
+def is_contact_address(href: str) -> bool:
+    """*href* is a `mailto:` with one email address, or a `tel:` with an international number."""
+    if _EMAIL.fullmatch(href):
+        return True
+    return bool(_PHONE.fullmatch(href)) and sum(char.isdigit() for char in href) in _PHONE_DIGITS
 
 
 def link_rels(link: dict[str, Any]) -> list[LinkRel]:
@@ -125,7 +139,7 @@ def build_link_problems(links: list[dict[str, Any]]) -> list[DocumentProblem]:
     """What `links` and `uq_links_identity_href` would refuse, named by link.
 
     - every href an absolute http or https URL of at most `MAX_HREF_BYTES` in UTF-8 (the index
-      on `links.href`);
+      on `links.href`); a `contact` link may instead be `mailto:` or `tel:`;
     - at least one `catalog` or `shelf` link, the catalog's identity;
     - `templated` only on `search` (`templated_only_search`);
     - one link per rel and href (`uq_links_catalog_rel_href`);
@@ -138,10 +152,18 @@ def build_link_problems(links: list[dict[str, Any]]) -> list[DocumentProblem]:
     for index, link in enumerate(links):
         rels = link_rels(link)
         href = link.get("href")
-        if not (isinstance(href, str) and _WEB_URL.match(href)):
-            problems.append(
-                DocumentProblem(("links", index, "href"), "Must be an http or https URL")
+        # Only a link that is nothing but `contact` may be an email or a phone.
+        contact_only = bool(rels) and all(rel is LinkRel.CONTACT for rel in rels)
+        if not isinstance(href, str) or not (
+            _WEB_URL.match(href) or (contact_only and is_contact_address(href))
+        ):
+            message = (
+                "Must be an http or https URL, mailto: with one email address,"
+                " or tel: with an international number such as tel:+33123456789"
+                if contact_only
+                else "Must be an http or https URL"
             )
+            problems.append(DocumentProblem(("links", index, "href"), message))
         elif len(href.encode()) > MAX_HREF_BYTES:
             problems.append(DocumentProblem(("links", index, "href"), "The address is too long."))
         if link.get("templated") and any(rel is not LinkRel.SEARCH for rel in rels):

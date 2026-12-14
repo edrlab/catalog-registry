@@ -45,7 +45,8 @@ def build_catalog_self_link(catalog_id: uuid.UUID, *, base_url: str) -> dict[str
 
 
 def render_catalog(catalog: CatalogLike, *, base_url: str) -> dict[str, Any]:
-    """Every collection is sorted before emission, so the output is deterministic."""
+    """Every collection but `supportedLanguages` is sorted before emission, so the output is
+    deterministic; languages come in their stored order."""
     metadata: dict[str, Any] = {
         "title": catalog.title,
         # Derived from the primary key, not stored: `catalogs.id` is the registry's only UUID
@@ -57,7 +58,8 @@ def render_catalog(catalog: CatalogLike, *, base_url: str) -> dict[str, Any]:
         metadata["description"] = catalog.description
     metadata["color"] = catalog.color.value
     if catalog.languages:
-        metadata["supportedLanguages"] = sorted(row.language_tag for row in catalog.languages)
+        # The editor's order, not sorted: it says which language matters most.
+        metadata["supportedLanguages"] = [row.language_tag for row in catalog.languages]
     if catalog.publication_types:
         metadata["publicationTypes"] = sorted(
             row.publication_type.value for row in catalog.publication_types

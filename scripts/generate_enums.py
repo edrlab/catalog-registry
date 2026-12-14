@@ -36,6 +36,9 @@ LINK_RELS = (
     "alternate",
     "profile",
     "search",
+    "register",
+    "contact",
+    "help",
 )
 
 #: Internal registry state, so it is not in the catalog contract either.

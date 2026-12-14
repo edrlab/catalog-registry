@@ -41,7 +41,8 @@ CATALOG_COLUMNS: Final = """c.id AS catalog_id, c.created_at, c.title, c.descrip
     WHERE k.catalog_id = c.id) AS kinds,
   (SELECT coalesce(array_agg(x.publication_type::text), '{}') FROM catalog_publication_types x
     WHERE x.catalog_id = c.id) AS publication_types,
-  (SELECT coalesce(array_agg(l.language_tag), '{}') FROM catalog_languages l
+  (SELECT coalesce(array_agg(l.language_tag ORDER BY l.position, l.language_tag), '{}')
+     FROM catalog_languages l
     WHERE l.catalog_id = c.id) AS languages,
   (SELECT coalesce(array_agg(s.subdivision_code), '{}') FROM catalog_subdivisions s
     WHERE s.catalog_id = c.id) AS subdivisions,

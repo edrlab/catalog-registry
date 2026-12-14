@@ -239,7 +239,7 @@ def test_scalars_and_children_are_mapped_field_by_field() -> None:
         "kind": ["open", "school"],
         "description": "d",
         "color": "purple",
-        "supportedLanguages": ["en", "fr"],
+        "supportedLanguages": ["fr", "en"],
         "publicationTypes": ["comic"],
         "country": "FR",
         "subdivisions": ["FR-75"],
