@@ -45,10 +45,19 @@ from registry.main import create_app
 from registry.repositories.search_repository import SEARCH_CONNECTION_SETTINGS
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-#: Same image as compose.yaml and CI: Postgres 18 with Lead, the open-source stand-in for TIN.
-LEAD_IMAGE = (
-    "planetscale/lead:pg18@sha256:ebb795acccd7f7bdabc009ca9490b73c4dbb216f61bc4ebcc4d95e284cc96b76"
-)
+#: Same image as compose.yaml: Postgres 18 with Lead (the open-source stand-in for TIN) and PostGIS,
+#: built from `docker/postgres/Dockerfile`. Kept after the run, so the next build is a cache hit.
+DB_IMAGE_DIR = REPO_ROOT / "docker" / "postgres"
+DB_IMAGE = "catalog-registry-db:test"
+
+
+def build_database_image() -> str:
+    from testcontainers.core.image import DockerImage  # noqa: PLC0415
+
+    DockerImage(path=DB_IMAGE_DIR, tag=DB_IMAGE, clean_up=False).build()
+    return DB_IMAGE
+
+
 SEED_FILE = REPO_ROOT / "data" / "recommended.json"
 LIBRARIES_FILE = REPO_ROOT / "data" / "libraries.json"
 
@@ -151,7 +160,7 @@ def pytest_configure(config: pytest.Config) -> None:
         from testcontainers.community.postgres import PostgresContainer  # noqa: PLC0415
 
         # `stop` removes the container and its volume; Ryuk removes them if the run is killed.
-        container = PostgresContainer(LEAD_IMAGE, driver="asyncpg").start()
+        container = PostgresContainer(build_database_image(), driver="asyncpg").start()
         config.add_cleanup(container.stop)
         os.environ["TEST_DATABASE_URL"] = container.get_connection_url()
         config.add_cleanup(lambda: os.environ.__delitem__("TEST_DATABASE_URL"))
@@ -240,7 +249,7 @@ def database_url() -> Iterator[str]:
     # Deferred: CI supplies TEST_DATABASE_URL and must not need testcontainers importable.
     from testcontainers.community.postgres import PostgresContainer  # noqa: PLC0415
 
-    with PostgresContainer(LEAD_IMAGE, driver="asyncpg") as container:
+    with PostgresContainer(build_database_image(), driver="asyncpg") as container:
         yield container.get_connection_url()
 
 

@@ -10,23 +10,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        # TIN's open-source stand-in, on the official Postgres 18 image. Pinned by digest.
-        image: planetscale/lead:pg18@sha256:ebb795acccd7f7bdabc009ca9490b73c4dbb216f61bc4ebcc4d95e284cc96b76
-        env:
-          POSTGRES_USER: registry
-          POSTGRES_PASSWORD: registry
-          POSTGRES_DB: registry_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U registry"
-          --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      # Actions already provides the container network and health-check wiring, so
-      # testcontainers would be a second layer doing the same job. conftest.py switches on
-      # this variable; locally, with it unset, testcontainers starts a container instead.
-      TEST_DATABASE_URL: postgresql+asyncpg://registry:registry@localhost:5432/registry_test
+      # No database service: an Actions service cannot be built from a Dockerfile, and the database
+      # needs PostGIS on top of Lead (docker/postgres/Dockerfile). conftest.py builds that image and
+      # starts one container through testcontainers, as it does locally. Some tests read settings
+      # from the environment without connecting, so this only has to be set.
       REGISTRY_DATABASE_URL: postgresql+asyncpg://registry:registry@localhost:5432/registry_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -35,9 +23,6 @@ jobs:
           enable-cache: true
       # --locked, not --frozen: a uv.lock that no longer matches pyproject.toml fails here.
       - run: uv sync --locked
-      - name: Create extensions
-        run: |
-          PGPASSWORD=registry psql -h localhost -U registry -d registry_test \
-            -f docker/postgres/init-extensions.sql
-      # One worker per core, each with its own database (tests/conftest.py).
+      # One worker per core, each with its own database on one container (tests/conftest.py).
+      # The migrations create the extensions.
       - run: uv run pytest -n auto

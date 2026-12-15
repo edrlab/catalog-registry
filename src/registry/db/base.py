@@ -5,6 +5,8 @@ itself and Alembic cannot reliably drop them later, a ``DROP CONSTRAINT`` that w
 machine and not another.
 """
 
+from typing import Any
+
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
 
@@ -19,3 +21,13 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+#: Tables an extension creates and owns (PostGIS's coordinate systems). They are not ours to model,
+#: so autogenerate must not offer to drop them.
+EXTENSION_TABLES = frozenset({"spatial_ref_sys"})
+
+
+def include_name(name: str | None, type_: str, _parent_names: Any) -> bool:
+    """Alembic's `include_name` hook: compare everything but extension-owned tables."""
+    return not (type_ == "table" and name in EXTENSION_TABLES)

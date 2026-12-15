@@ -2,9 +2,9 @@ name: catalog-registry
 
 services:
   db:
-    # TIN's open-source stand-in (PlanetScale's BM25 search index), on the official Postgres 18
-    # image. Not for production: it scans every row. Pinned by digest.
-    image: planetscale/lead:pg18@sha256:ebb795acccd7f7bdabc009ca9490b73c4dbb216f61bc4ebcc4d95e284cc96b76
+    # TIN's open-source stand-in (PlanetScale's BM25 search index) plus PostGIS, on Postgres 18.
+    # Not for production: it scans every row. The tests build the same image.
+    build: docker/postgres
     environment:
       POSTGRES_USER: registry
       POSTGRES_PASSWORD: registry
