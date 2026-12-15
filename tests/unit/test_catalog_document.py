@@ -1,5 +1,6 @@
 """The checks on one catalog document that the seed, `add` and the admin API share."""
 
+import math
 import uuid
 from typing import Any
 
@@ -15,6 +16,7 @@ from registry.domain.catalog_document import (
     build_catalog_id,
     build_document_problems,
     build_identity_href,
+    build_point_problems,
 )
 
 HREF = "https://example.org/opds.json"
@@ -224,3 +226,51 @@ def test_only_a_contact_link_may_be_an_email_or_a_phone(link: dict[str, Any]) ->
     doc = document([{"rel": "catalog", "href": HREF}, link])
 
     assert problems(doc) == [(("links", 1, "href"), "Must be an http or https URL")]
+
+
+PARIS = {"latitude": 48.8534, "longitude": 2.3488}
+
+
+@pytest.mark.parametrize(
+    ("metadata", "expected"),
+    [
+        ({"coverage": "local"}, [(("metadata", "point"), "A local catalog needs a point.")]),
+        (
+            {"coverage": "global", "point": PARIS},
+            [(("metadata", "point"), "A global catalog cannot have a point. Remove the point.")],
+        ),
+        ({"coverage": "local", "point": PARIS}, []),
+        ({"coverage": "global"}, []),
+        ({"coverage": "subdivisions"}, []),
+        ({"coverage": "subdivisions", "point": PARIS}, []),
+        ({"coverage": "country"}, []),
+        ({"coverage": "country", "point": PARIS}, []),
+        ({}, []),
+        ({"point": PARIS}, []),
+    ],
+)
+def test_a_local_catalog_needs_a_point_and_a_global_one_cannot_have_it(
+    metadata: dict[str, Any], expected: list[tuple[tuple[str | int, ...], str]]
+) -> None:
+    found = [(p.path, p.message) for p in build_point_problems(metadata)]
+
+    assert found == expected
+
+
+@pytest.mark.parametrize(
+    ("point", "field"),
+    [
+        pytest.param({"latitude": math.nan, "longitude": 0}, "latitude", id="nan"),
+        pytest.param({"latitude": 0, "longitude": math.inf}, "longitude", id="inf"),
+        pytest.param({"latitude": -math.inf, "longitude": 0}, "latitude", id="minus-inf"),
+        pytest.param({"latitude": 90.01, "longitude": 0}, "latitude", id="latitude-over"),
+        pytest.param({"latitude": 0, "longitude": -180.01}, "longitude", id="longitude-under"),
+        pytest.param({"longitude": 0}, "latitude", id="no-latitude"),
+        pytest.param({"latitude": 0}, "longitude", id="no-longitude"),
+        pytest.param({"latitude": "48.8", "longitude": 0}, "latitude", id="a-string"),
+    ],
+)
+def test_a_coordinate_is_a_finite_number_in_range(point: dict[str, Any], field: str) -> None:
+    found = build_point_problems({"coverage": "local", "point": point})
+
+    assert [p.path for p in found] == [("metadata", "point", field)]

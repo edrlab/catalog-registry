@@ -90,6 +90,8 @@ class AdminCatalogDetail:
     publication_types: Sequence[str]
     subdivisions: Sequence[AdminSubdivision]
     links: Sequence[AdminCatalogLink]
+    latitude: float | None
+    longitude: float | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
     published_at: datetime.datetime | None

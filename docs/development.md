@@ -362,8 +362,11 @@ which is a tautology; it cannot catch a constraint violation, an enum mismatch, 
 migration, or an N+1.
 
 **Where the database comes from.** With `TEST_DATABASE_URL` set, the suite uses it; without,
-testcontainers starts a fresh Postgres. CI sets it, because GitHub Actions already provides
-the container and health-check wiring.
+testcontainers starts a fresh Postgres, locally and in CI alike. The image is built from
+`docker/postgres/Dockerfile`: Lead (TIN's open-source stand-in) plus PostGIS, on the same
+PostgreSQL minor version as the deployed database. `make up` builds the same image. The first
+build installs packages and takes a minute; later runs reuse the image `catalog-registry-db:test`.
+If the build fails because a pinned package is gone, the Dockerfile says what to change.
 
 **In parallel.** `make test` and CI run `pytest -n auto` (pytest-xdist): one worker per core, one
 Postgres server, and one database per worker (`registry_test_gw0`, …), created at the start and

@@ -13,7 +13,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from registry.core.config import Settings
-from registry.db.base import Base
+from registry.db.base import Base, include_name
 from registry.db.models import *  # noqa: F403 — registers every model on Base.metadata
 
 config = context.config
@@ -37,6 +37,7 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
         compare_server_default=True,
+        include_name=include_name,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -48,6 +49,7 @@ def do_run_migrations(connection: Connection) -> None:
         target_metadata=target_metadata,
         compare_type=True,
         compare_server_default=True,
+        include_name=include_name,
         render_as_batch=False,
     )
     with context.begin_transaction():

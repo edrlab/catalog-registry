@@ -21,7 +21,7 @@ EXTENSIONS = {
     "unaccent": "accent folding for search (public.fold)",
     "tin": "BM25 search index (PlanetScale; Lead locally and in CI)",
     "pg_trgm": "typo rescue when no word matches (gin trigram indexes on catalog_search)",
-    "postgis": "geo ranking. V1.2 (not needed yet; worth knowing now)",
+    "postgis": "turning a reader's coordinates into a place, and distance to catalogs",
 }
 
 
@@ -55,7 +55,7 @@ async def report() -> int:
             for name, reason in EXTENSIONS.items():
                 if name not in available:
                     state = "NOT AVAILABLE on this instance"
-                    problems += name != "postgis"  # postgis is not needed until v1.2
+                    problems += 1
                 elif available[name][1]:
                     state = f"installed {available[name][1]}"
                 else:

@@ -209,3 +209,42 @@ def test_the_derived_id_is_pinned_to_a_known_value() -> None:
     assert resolve_catalog_id(document, "https://www.lirtuel.be/v1/home.opds2") == uuid.UUID(
         "6fb7a1fb-087f-54ef-95fb-9ffe0c87c012"
     )
+
+
+def a_document_with_point(point: object) -> dict[str, object]:
+    return {
+        "metadata": {"title": "Pointed", "kind": ["public"], "point": point},
+        "links": [{"href": "https://library.example/home.opds2", "rel": "catalog"}],
+    }
+
+
+def test_the_seed_input_schema_allows_a_point() -> None:
+    feed = {
+        "metadata": {"title": "Libraries"},
+        "catalogs": [a_document_with_point({"latitude": 48.8534, "longitude": 2.3488})],
+    }
+
+    assert not list(build_schema_validator(SEED_INPUT_SCHEMA).iter_errors(feed))
+
+
+@pytest.mark.parametrize(
+    "point",
+    [
+        pytest.param({"latitude": 1, "longitude": 2, "altitude": 3}, id="extra-key"),
+        pytest.param({"latitude": 91, "longitude": 2}, id="latitude-out-of-range"),
+        pytest.param({"latitude": 1}, id="half-a-point"),
+    ],
+)
+def test_the_seed_input_schema_refuses_a_malformed_point(point: object) -> None:
+    feed = {"metadata": {"title": "Libraries"}, "catalogs": [a_document_with_point(point)]}
+
+    assert list(build_schema_validator(SEED_INPUT_SCHEMA).iter_errors(feed))
+
+
+def test_the_published_schema_never_allows_a_point() -> None:
+    """A point is input-only: valid in the published schema, it could reach a response."""
+    catalog = a_document_with_point({"latitude": 1, "longitude": 2})
+    catalog["metadata"]["identifier"] = "urn:uuid:00000000-0000-0000-0000-000000000000"  # type: ignore[index]
+    catalog["links"].append({"href": "https://registry.example/catalogs/x", "rel": "self"})  # type: ignore[attr-defined]
+
+    assert list(build_schema_validator("catalog.schema.json").iter_errors(catalog))

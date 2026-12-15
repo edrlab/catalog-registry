@@ -20,7 +20,11 @@ import sys
 from collections.abc import Sequence
 from typing import Any
 
-from registry.cli.seed import assert_iso_codes_are_uppercase, import_feed_document
+from registry.cli.seed import (
+    assert_document_is_consistent,
+    assert_iso_codes_are_uppercase,
+    import_feed_document,
+)
 from registry.core.config import Settings
 from registry.core.errors import ValidationError
 from registry.db.session import build_session_factory, create_database_engine
@@ -130,6 +134,15 @@ async def add_catalog_from_url(url: str, document: dict[str, Any], settings: Set
     return bool(created)
 
 
+def parse_point(value: str) -> dict[str, float]:
+    """`48.8534,2.3488`, latitude first. Range and coverage are checked with the document."""
+    try:
+        latitude, longitude = (float(part) for part in value.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError("use LATITUDE,LONGITUDE, e.g. 48.8534,2.3488") from None
+    return {"latitude": latitude, "longitude": longitude}
+
+
 def main(argv: Sequence[str] = ()) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m registry.cli add",
@@ -146,6 +159,11 @@ def main(argv: Sequence[str] = ()) -> int:
     parser.add_argument("--color", choices=[color.value for color in CatalogColor])
     parser.add_argument("--description")
     parser.add_argument("--city")
+    parser.add_argument(
+        "--point",
+        type=parse_point,
+        help="LATITUDE,LONGITUDE in decimal degrees; required with --coverage local",
+    )
     parser.add_argument("--country", help="ISO 3166-1 alpha-2, uppercase: BE")
     parser.add_argument("--coverage", choices=[scope.value for scope in CoverageScope])
     parser.add_argument("--language", action="append", help="BCP-47; repeatable")
@@ -187,6 +205,7 @@ def main(argv: Sequence[str] = ()) -> int:
         color=arguments.color,
         description=arguments.description,
         city=arguments.city,
+        point=arguments.point,
         country=arguments.country,
         coverage=arguments.coverage,
         supportedLanguages=arguments.language,
@@ -194,6 +213,9 @@ def main(argv: Sequence[str] = ()) -> int:
         publicationTypes=arguments.publication_type,
     )
 
+    # So a preview never shows a document the real run would refuse: a point out of range, or one
+    # that the coverage does not allow.
+    assert_document_is_consistent(document)
     if arguments.dry_run:
         print(json.dumps(document, indent=2, ensure_ascii=False))
         return 0

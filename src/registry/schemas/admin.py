@@ -88,6 +88,14 @@ class CountryRef(AdminModel):
     name: str | None
 
 
+class Point(AdminModel):
+    """A catalog's place, WGS84 decimal degrees. Both or neither: the whole point is set or
+    cleared."""
+
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+
+
 class PlaceResponse(AdminModel):
     city: str | None
     subdivision: str | None
@@ -145,6 +153,9 @@ class CatalogDetail(CatalogListItem):
     publication_types: list[str]
     subdivisions: list[SubdivisionRef]
     links: list[LinkItem]
+    #: Required for `local` coverage, optional for `subdivisions` and `country`, refused for
+    #: `global`.
+    point: Point | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
     published_at: datetime.datetime | None
@@ -332,6 +343,7 @@ class CatalogCreateRequest(AdminModel):
     coverage: CoverageScope | None = None
     country: PlaceCode | None = None
     city: CityText | None = None
+    point: Point | None = None
     subdivisions: PlaceCodes = []
     languages: LanguageTags = []
     publication_types: PublicationTypes = []
@@ -363,6 +375,7 @@ class CatalogUpdateRequest(AdminModel):
     coverage: CoverageScope | None = None
     country: PlaceCode | None = None
     city: CityText | None = None
+    point: Point | None = None
     subdivisions: PlaceCodes | None = None
     languages: LanguageTags | None = None
     publication_types: PublicationTypes | None = None

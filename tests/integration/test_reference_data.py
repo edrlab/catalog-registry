@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from registry.db.base import Base
+from registry.db.base import Base, include_name
 from registry.db.models import *  # noqa: F403 - registers every model on Base.metadata
 
 pytestmark = pytest.mark.integration
@@ -341,7 +341,12 @@ async def test_the_migrated_schema_matches_the_models_alembic_check(
 
     def compare(connection: Connection) -> list[object]:
         context = MigrationContext.configure(
-            connection, opts={"compare_type": True, "compare_server_default": True}
+            connection,
+            opts={
+                "compare_type": True,
+                "compare_server_default": True,
+                "include_name": include_name,
+            },
         )
         return list(compare_metadata(context, Base.metadata))
 
@@ -394,3 +399,14 @@ async def test_no_stored_name_carries_an_xml_entity(db_session: AsyncSession) ->
     )
 
     assert found == []
+
+
+async def test_postgis_measures_distance_on_the_earth(db_session: AsyncSession) -> None:
+    """The migrations enable PostGIS; geography distance is in metres along the spheroid."""
+    paris_to_lyon = await scalar(
+        db_session,
+        "SELECT round(ST_Distance('SRID=4326;POINT(2.3488 48.8534)'::geography, "
+        "'SRID=4326;POINT(4.8357 45.764)'::geography) / 1000)",
+    )
+
+    assert paris_to_lyon == 392

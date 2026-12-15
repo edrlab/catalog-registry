@@ -1069,3 +1069,58 @@ async def delete_catalog(settings: Settings, title: str) -> None:
             await connection.execute(delete(Catalog).where(Catalog.title == title))
     finally:
         await engine.dispose()
+
+
+async def test_an_imported_point_reaches_both_columns(db_session: AsyncSession) -> None:
+    """The path `make add --point` and a seed file take: schema, rules, rows."""
+    feed = {
+        "metadata": {"title": "Point"},
+        "catalogs": [
+            {
+                "metadata": {
+                    "title": "Lyon Library",
+                    "kind": ["public"],
+                    "coverage": "local",
+                    "point": {"latitude": 45.764, "longitude": 4.8357},
+                },
+                "links": [{"href": "https://library.example/lyon.opds2", "rel": "catalog"}],
+            }
+        ],
+    }
+
+    await import_feed_document(db_session, feed, source="test", recommended=False)
+
+    row = (await db_session.execute(select(Catalog.latitude, Catalog.longitude))).one()
+    assert tuple(row) == (45.764, 4.8357)
+
+
+@pytest.mark.parametrize(
+    ("coverage", "latitude", "longitude", "constraint"),
+    [
+        pytest.param("local", "1", "NULL", "point_is_a_pair", id="latitude-alone"),
+        pytest.param("local", "'NaN'", "1", "latitude_in_range", id="nan-latitude"),
+        pytest.param("local", "1", "200", "longitude_in_range", id="longitude-out-of-range"),
+        pytest.param("global", "1", "1", "global_has_no_point", id="global-with-a-point"),
+    ],
+)
+@pytest.mark.usefixtures("seeded_catalogs")
+async def test_the_database_refuses_a_bad_point(
+    db_session: AsyncSession,
+    coverage: str,
+    latitude: str,
+    longitude: str,
+    constraint: str,
+) -> None:
+    catalog_id = await db_session.scalar(select(Catalog.id).limit(1))
+    assert catalog_id is not None
+
+    nested = await db_session.begin_nested()
+    with pytest.raises(IntegrityError, match=constraint):
+        await db_session.execute(
+            text(
+                f"UPDATE catalogs SET coverage = CAST('{coverage}' AS coverage_scope), "
+                f"latitude = {latitude}, longitude = {longitude} WHERE id = :id"
+            ),
+            {"id": catalog_id},
+        )
+    await nested.rollback()

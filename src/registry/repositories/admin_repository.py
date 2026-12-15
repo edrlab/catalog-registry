@@ -170,7 +170,7 @@ _DETAIL: Final = text(
     "SELECT"
     + _ROW_COLUMNS
     + """,
-       c.description, c.created_at, c.updated_at, c.published_at,
+       c.description, c.latitude, c.longitude, c.created_at, c.updated_at, c.published_at,
        c.submitter_name, c.submitter_email,
        (SELECT coalesce(array_agg(p.publication_type::text ORDER BY p.publication_type::text), '{}')
           FROM catalog_publication_types p WHERE p.catalog_id = c.id) AS publication_types,
@@ -369,6 +369,8 @@ class AdminRepository:
                 )
                 for item in _json(row["links"])
             ],
+            latitude=row["latitude"],
+            longitude=row["longitude"],
             created_at=row["created_at"],
             updated_at=row["updated_at"],
             published_at=row["published_at"],
