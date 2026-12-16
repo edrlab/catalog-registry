@@ -7,8 +7,8 @@ reader can use near them first, then their region's, their country's, and the wo
 ## Try it
 
 Each link is a reader somewhere; the answer is what that reader's app would show. The console
-([/dev](https://registry.thoriumreader.com/dev)) has example places as `Locate:` buttons, and
-shows the answer as each reader app would receive it.
+([/dev](https://registry.thoriumreader.com/dev)) can locate your own position or any coordinates you
+enter, and shows the answer as each reader app would receive it.
 
 | Reader | Link |
 |---|---|

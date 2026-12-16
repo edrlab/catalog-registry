@@ -132,7 +132,22 @@ th{color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase;lett
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const PRESETS=[['Recommended feed','/'],['Search: paris','/search?query=paris'],['Typo: parsi','/search?query=parsi'],['Accents: numerique','/search?query=numerique'],['Empty search','/search?query='],['Page 2','/search?query=library&page=2'],['Past the cap (422)','/search?query=library&page=3'],['Locate: Paris','/locate?lat=48.8534&lon=2.3488'],['Locate: Brussels','/locate?lat=50.8466&lon=4.3528'],['Locate: Ghent','/locate?lat=51.0543&lon=3.7174'],['Locate: Liège','/locate?lat=50.6326&lon=5.5797'],['Locate: Sion','/locate?lat=46.2331&lon=7.3606'],['Locate: Monaco','/locate?lat=43.7384&lon=7.4246'],['Locate: Trieste','/locate?lat=45.6495&lon=13.7768'],['Locate: at sea','/locate?lat=30.0&lon=-40.0'],['Locate: no position','/locate']];
+// `/locate` for a position: the browser's own (it asks first), or one typed or pasted from a map.
+const located=(lat,lon)=>`/locate?lat=${(+lat).toFixed(4)}&lon=${(+lon).toFixed(4)}`;
+function myPosition(){
+  return new Promise(done=>{
+    if(!navigator.geolocation){alert('This browser cannot share its position.');return done(null)}
+    navigator.geolocation.getCurrentPosition(p=>done(located(p.coords.latitude,p.coords.longitude)),e=>{alert('No position: '+e.message);done(null)},{timeout:10000});
+  });
+}
+function askPosition(){
+  const v=prompt('Latitude, longitude, as copied from a map (e.g. 48.8534, 2.3488):');
+  if(!v)return null;
+  const m=v.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if(!m){alert('Expected two numbers, latitude then longitude.');return null}
+  return located(m[1],m[2]);
+}
+const PRESETS=[['Recommended feed','/'],['Search: paris','/search?query=paris'],['Typo: parsi','/search?query=parsi'],['Accents: numerique','/search?query=numerique'],['Empty search','/search?query='],['Page 2','/search?query=library&page=2'],['Past the cap (422)','/search?query=library&page=3'],['Locate: my position',myPosition],['Locate: enter coordinates',askPosition],['Locate: no position','/locate']];
 const LANGS=['','fr','en','it','fr-FR,fr;q=0.9,en;q=0.5','en-US,en;q=0.9','de,fr;q=0.5','*'];
 const TABS=['Preview','Response','Headers','Raw','curl','Compare'];
 const COLORS={gray:'#6b7280',red:'#dc2626',yellow:'#ca8a04',blue:'#2563eb',green:'#16a34a',purple:'#9333ea',orange:'#ea580c',pink:'#db2777'};
@@ -542,7 +557,7 @@ const sSchedule=()=>{$('sclear').hidden=!$('sq').value;clearTimeout(sTimer);sTim
   for(const[k,c]of Object.entries(clients)){const o=el('option',null,`${c.label} \u00b7 ${c.source}`);o.value=k;$('client').append(o)}
   $('client').value='browser';
   LANGS.forEach(l=>{const o=el('option',null,l||'(none)');o.value=l;$('lang').append(o)});
-  PRESETS.forEach(([n,pth])=>{const b=el('button',null,n);b.onclick=()=>{$('path').value=pth;compareHtml=null;send()};$('presets').append(b)});
+  PRESETS.forEach(([n,pth])=>{const b=el('button',null,n);b.onclick=async()=>{const p=typeof pth==='function'?await pth():pth;if(p==null)return;$('path').value=p;compareHtml=null;send()};$('presets').append(b)});
   loadHash();
   ['ropds','rnoopen','rnoaudio'].forEach(id=>{$(id).onchange=()=>{if($('sv').hidden)send();else sSearch(false)}});
   ['sclient'].forEach(id=>{for(const[k,c]of Object.entries(clients)){const o=el('option',null,c.label.split(' (')[0]);o.value=k;$(id).append(o)}$(id).value='browser'});
