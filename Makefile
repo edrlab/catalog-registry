@@ -18,7 +18,7 @@ export DB_PORT
 
 .DEFAULT_GOAL := help
 
-.PHONY: help setup env enums seed-schema up down clean run seed seed-libraries seed-sample add migrate revision psql \
+.PHONY: help setup env enums seed-schema up down clean run seed seed-libraries seed-sample boundaries locate-check add migrate revision psql \
         test lint fmt bench check-db schema-check reference-data search-score search-cases live-check docker-build docker-run logs stop
 
 # Self-documenting: a target appears here when its line carries a `## ` description, and
@@ -108,6 +108,11 @@ add:  ## Import one catalog from its live feed URL: make add ARGS="<url> --kind 
 
 # Invented catalogs covering the regional-English cases a browser actually sends. Not
 # the published recommended list and not a fixture any test reads, it exists to be looked at by hand.
+# Boundary shapes for /locate, one dataset at a time; a load replaces that dataset's rows only.
+# SOURCE is natural-earth-admin0 (countries) or natural-earth-admin1 (regions); load both.
+boundaries:  ## Load a boundary dataset: make boundaries SOURCE=natural-earth-admin1
+	uv run python -m registry.cli boundaries $(SOURCE) $(ARGS)
+
 seed-sample:  ## Import data/dev-sample.json to try ranking out
 	REGISTRY_SEED_FILE=data/dev-sample.json uv run python -m registry.cli seed
 
@@ -154,6 +159,11 @@ search-score:  ## Score the running server's search: make search-score ARGS="--u
 URL ?= http://localhost:8000
 live-check:  ## Check a running or deployed registry end to end: make live-check URL=https://...
 	uv run python scripts/live_check.py --url $(URL) $(ARGS)
+
+# Real places (Paris, Brussels, Monaco, coasts, the open sea) against the boundaries loaded in the
+# database REGISTRY_DATABASE_URL names. Read-only. Needs `make boundaries` first.
+locate-check:  ## Check real places resolve to the right country and subdivisions
+	uv run python scripts/locate_check.py
 
 # The human-readable page comes from the same data as the tests; a test fails when it is stale.
 search-cases:  ## Regenerate docs/search-test-cases.md from tests/search_cases.py
