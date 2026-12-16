@@ -105,6 +105,16 @@ async def test_a_department_ranks_above_its_region(db_session: AsyncSession, add
     assert await located(db_session) == ["Z department", "A region"]
 
 
+async def test_nearby_catalogs_at_one_distance_order_by_title_not_depth(
+    db_session: AsyncSession, add: Add
+) -> None:
+    """Depth orders the region tier only: two points as close are tied, and the title decides."""
+    await add("Z department", "subdivisions", at_km=7, country="FR", subdivisions=["FR-93"])
+    await add("A region", "subdivisions", at_km=7, country="FR", subdivisions=["FR-IDF"])
+
+    assert await located(db_session) == ["A region", "Z department"]
+
+
 async def test_a_subdivision_the_reader_is_not_in_is_not_returned(
     db_session: AsyncSession, add: Add
 ) -> None:

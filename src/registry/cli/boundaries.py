@@ -134,8 +134,12 @@ def download(source: BoundarySource, directory: Path) -> Path:
     """The dataset's file, checked against its SHA-256 before anything reads it."""
     target = directory / Path(source.url).name
     request = urllib.request.Request(source.url, headers={"User-Agent": OUTBOUND_USER_AGENT})
-    with urllib.request.urlopen(request, timeout=120) as response:
-        target.write_bytes(response.read())
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            target.write_bytes(response.read())
+    except OSError as error:
+        # An `OSError` reaching the CLI reads as "cannot reach the database"; this is the download.
+        raise ValidationError(f"Could not download {source.url}: {error}") from error
     return verify(target, source)
 
 

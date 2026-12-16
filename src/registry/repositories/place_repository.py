@@ -36,12 +36,15 @@ READER_PLACE: Final = f"""
     SELECT DISTINCT ON (c.source) c.country_alpha2, c.subdivision_code
       FROM (SELECT b.source, b.country_alpha2, b.subdivision_code,
                    ST_Distance(b.area::geography, r.pt::geography) AS metres
-              -- The point is written out, not joined from `reader`: a nearest-first order uses
-              -- the GiST index only against a value fixed for the whole query.
-              FROM (SELECT b.* FROM boundaries b
-                     WHERE NOT EXISTS (SELECT 1 FROM inside)
-                     ORDER BY b.area <-> {_POINT}
-                     LIMIT {_FALLBACK_CANDIDATES}) b, reader r) c
+              -- Candidates per dataset, so many pieces of one cannot crowd out the other. The
+              -- point is written out, not joined from `reader`: a nearest-first order uses the
+              -- GiST index only against a value fixed for the whole query.
+              FROM (SELECT DISTINCT source FROM boundaries
+                     WHERE NOT EXISTS (SELECT 1 FROM inside)) s
+              CROSS JOIN LATERAL (SELECT b.* FROM boundaries b
+                                   WHERE b.source = s.source
+                                   ORDER BY b.area <-> {_POINT}
+                                   LIMIT {_FALLBACK_CANDIDATES}) b, reader r) c
      WHERE c.metres <= {COAST_FALLBACK_METRES}
      ORDER BY c.source, c.metres
   ),
@@ -115,7 +118,8 @@ WITH RECURSIVE {READER_PLACE},
 SELECT {{columns}}
   FROM ranked r JOIN catalogs c ON c.id = r.id
  WHERE r.tier IS NOT NULL
- ORDER BY r.tier, CASE WHEN r.tier = 1 THEN r.metres END, r.level DESC NULLS LAST, c.title, c.id
+ ORDER BY r.tier, CASE WHEN r.tier = 1 THEN r.metres END,
+          CASE WHEN r.tier = 2 THEN r.level END DESC NULLS LAST, c.title, c.id
  LIMIT :cap
 """
 

@@ -83,6 +83,20 @@ async def test_the_coast_fallback_reaches_20_km_and_no_further(
     assert (await place(db_session, lat, 2.5)).countries == expected
 
 
+async def test_the_coast_fallback_looks_in_every_dataset(
+    db_session: AsyncSession, tmp_path: Path
+) -> None:
+    """Nine country pieces closer than the region must not crowd it out of the fallback."""
+    pieces = [feature("FR", None, square(2.0 + i * 0.002, 48.0, 0.001)) for i in range(9)]
+    await load_boundaries(db_session, source("countries"), write(tmp_path / "c.geojson", *pieces))
+    region = feature("FR", "FR-75C", square(2.0, 48.08, 0.01))  # about 8 km north
+    await load_boundaries(db_session, source("regions"), write(tmp_path / "r.geojson", region))
+
+    found = await place(db_session, 48.01, 2.005)  # about 1 km from the pieces, in nothing
+
+    assert found.subdivisions == {"FR-75C", "FR-IDF"}
+
+
 async def test_reloading_a_dataset_replaces_only_its_own_rows(
     db_session: AsyncSession, tmp_path: Path
 ) -> None:
