@@ -25,6 +25,17 @@ _FALLBACK_CANDIDATES: Final = 8
 #: since a NULL parameter otherwise has no type for `ST_MakePoint` to be chosen by.
 _POINT: Final = "ST_SetSRID(ST_MakePoint(CAST(:lon AS float8), CAST(:lat AS float8)), 4326)"
 
+#: The box, in degrees, holding every place within the fallback distance: a degree of latitude is
+#: at least 110 574 m, one of longitude that times the cosine of the latitude. Only shapes touching
+#: it are measured, so a point far out at sea is settled by the index alone.
+#: shortcut: the box does not wrap at ±180°, so a point within 20 km of land across the antimeridian
+#: (Fiji, Chukotka) is not placed; wrap it if a catalog there ever needs it.
+_NEAR_BOX: Final = (
+    f"ST_Expand({_POINT}, {COAST_FALLBACK_METRES / 110_574}"
+    " / GREATEST(cos(radians(CAST(:lat AS float8))), 0.01),"
+    f" {COAST_FALLBACK_METRES / 110_574})"
+)
+
 READER_PLACE: Final = f"""
   reader AS (SELECT {_POINT} AS pt),
   inside AS (
@@ -40,9 +51,9 @@ READER_PLACE: Final = f"""
               -- point is written out, not joined from `reader`: a nearest-first order uses the
               -- GiST index only against a value fixed for the whole query.
               FROM (SELECT DISTINCT source FROM boundaries
-                     WHERE NOT EXISTS (SELECT 1 FROM inside)) s
+                     WHERE area && {_NEAR_BOX} AND NOT EXISTS (SELECT 1 FROM inside)) s
               CROSS JOIN LATERAL (SELECT b.* FROM boundaries b
-                                   WHERE b.source = s.source
+                                   WHERE b.source = s.source AND b.area && {_NEAR_BOX}
                                    ORDER BY b.area <-> {_POINT}
                                    LIMIT {_FALLBACK_CANDIDATES}) b, reader r) c
      WHERE c.metres <= {COAST_FALLBACK_METRES}

@@ -83,6 +83,17 @@ async def test_the_coast_fallback_reaches_20_km_and_no_further(
     assert (await place(db_session, lat, 2.5)).countries == expected
 
 
+async def test_the_coast_fallback_widens_east_and_west_towards_the_poles(
+    db_session: AsyncSession, tmp_path: Path
+) -> None:
+    """At 70° N a degree of longitude is 38 km, so 15 km east is 0.39°, past a 0.18° box."""
+    norway = feature("NO", None, square(17.0, 69.5, 1.0))
+    await load_boundaries(db_session, source("countries"), write(tmp_path / "n.geojson", norway))
+
+    assert (await place(db_session, 70.0, 18.39)).countries == {"NO"}
+    assert (await place(db_session, 70.0, 18.6)).countries == frozenset()  # 23 km out
+
+
 async def test_the_coast_fallback_looks_in_every_dataset(
     db_session: AsyncSession, tmp_path: Path
 ) -> None:
