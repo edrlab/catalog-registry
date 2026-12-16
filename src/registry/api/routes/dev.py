@@ -80,11 +80,12 @@ CLIENTS: Final[dict[str, dict[str, Any]]] = {
     },
 }
 
-#: Only the public reads. No `/dev` (no recursion), no health, no docs.
 #: What an `Accept-Language` value is made of (RFC 9110 §12.5.4). Anything else is refused before it
 #: becomes a header, so the field cannot carry control characters or anything unexpected.
 _LANGUAGE: Final = r"^[A-Za-z0-9,;=.*\- ]*$"
 
+#: Only the public reads: the feed, search, locate and a catalog. No `/dev` (no recursion), no
+#: health, no docs.
 _PATH: Final = (
     r"^/(\?restrict=[A-Za-z0-9,%-]*|(search|locate)(\?[^#\s]*)?|catalogs/[0-9a-fA-F-]{36})?$"
 )
