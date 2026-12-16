@@ -132,7 +132,7 @@ th{color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase;lett
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const PRESETS=[['Recommended feed','/'],['Search: paris','/search?query=paris'],['Typo: parsi','/search?query=parsi'],['Accents: numerique','/search?query=numerique'],['Empty search','/search?query='],['Page 2','/search?query=library&page=2'],['Past the cap (422)','/search?query=library&page=3']];
+const PRESETS=[['Recommended feed','/'],['Search: paris','/search?query=paris'],['Typo: parsi','/search?query=parsi'],['Accents: numerique','/search?query=numerique'],['Empty search','/search?query='],['Page 2','/search?query=library&page=2'],['Past the cap (422)','/search?query=library&page=3'],['Locate: Paris','/locate?lat=48.8534&lon=2.3488'],['Locate: Brussels','/locate?lat=50.8466&lon=4.3528'],['Locate: Ghent','/locate?lat=51.0543&lon=3.7174'],['Locate: Liège','/locate?lat=50.6326&lon=5.5797'],['Locate: Sion','/locate?lat=46.2331&lon=7.3606'],['Locate: Monaco','/locate?lat=43.7384&lon=7.4246'],['Locate: Trieste','/locate?lat=45.6495&lon=13.7768'],['Locate: at sea','/locate?lat=30.0&lon=-40.0'],['Locate: no position','/locate']];
 const LANGS=['','fr','en','it','fr-FR,fr;q=0.9,en;q=0.5','en-US,en;q=0.9','de,fr;q=0.5','*'];
 const TABS=['Preview','Response','Headers','Raw','curl','Compare'];
 const COLORS={gray:'#6b7280',red:'#dc2626',yellow:'#ca8a04',blue:'#2563eb',green:'#16a34a',purple:'#9333ea',orange:'#ea580c',pink:'#db2777'};
@@ -159,7 +159,7 @@ function hl(obj){
 }
 function copy(text,btn){navigator.clipboard?.writeText(text);const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,900)}
 
-const ALLOWED=['/','/search?query=paris','/catalogs/<uuid>'];
+const ALLOWED=['/','/search?query=paris','/locate?lat=48.8534&lon=2.3488','/catalogs/<uuid>'];
 function friendly(detail,status){
   const d=Array.isArray(detail)?detail[0]:null,field=d?.loc?.[1],e=new Error();
   if(field==='path'){e.title="That path can't be simulated";e.hint='The console only calls the public reads, so it cannot call itself or any other route.';e.examples=ALLOWED}

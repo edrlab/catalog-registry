@@ -216,6 +216,7 @@ async def test_language_is_sent_as_accept_language(local_client: AsyncClient) ->
         "//evil.example/",
         "/docs",
         "/search/../dev",
+        "/locate/../dev",
         "/?restrict=opds&next=/dev",
         "/?x=1",
     ],
@@ -224,6 +225,16 @@ async def test_only_the_public_reads_can_be_simulated(local_client: AsyncClient,
     response = await local_client.get(SIMULATE, params={"path": path, "client": "curl"})
 
     assert response.status_code == 422
+
+
+async def test_locate_can_be_simulated(local_client: AsyncClient) -> None:
+    response = await local_client.get(
+        SIMULATE, params={"path": "/locate?lat=48.8534&lon=2.3488", "client": "browser"}
+    )
+
+    body = response.json()
+    assert body["status"] == 200
+    assert body["headers"]["content-type"].startswith("application/opds-registry+json")
 
 
 async def test_the_feed_can_be_simulated_with_a_restriction(
