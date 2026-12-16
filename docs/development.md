@@ -233,7 +233,12 @@ flag. `demo/` is example output + contract-test corpus.
 make seed          # idempotent
 make add ARGS="https://example.org/opds --kind public"   # import a live feed instead
 make seed-sample    # data/dev-sample.json — regional-English test cases
+make boundaries SOURCE=natural-earth-admin0   # country shapes, for /locate (about 20 s)
+make boundaries SOURCE=natural-earth-admin1   # region shapes; then `make locate-check`
 ```
+
+Without boundaries `/locate` places nobody and answers with global catalogs only
+([`docs/locate.md`](locate.md)).
 
 **Removing a catalog from the file does not unrecommend it.** `make add` rows have no
 provenance to reconcile against, so unrecommending is manual until that's fixed

@@ -34,6 +34,18 @@ class CatalogReader(Protocol):
     async def fetch_recommended_catalogs(self) -> Sequence[CatalogLike]: ...
 
 
+class CatalogLocator(Protocol):
+    async def fetch_located_catalogs(
+        self,
+        *,
+        lat: float | None,
+        lon: float | None,
+        near_metres: int,
+        restrictions: Restrictions,
+        cap: int,
+    ) -> Sequence[CatalogLike]: ...
+
+
 class CatalogLoader(Protocol):
     async def load_catalog_by_id(self, catalog_id: uuid.UUID) -> CatalogLike: ...
 

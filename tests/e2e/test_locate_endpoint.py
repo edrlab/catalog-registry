@@ -1,5 +1,5 @@
-"""`GET /locate` over the real ASGI path: validation, links, and the body it answers with until a
-position is matched to catalogs (every recommended catalog the restrictions allow)."""
+"""`GET /locate` over the real ASGI path: validation, links, and a valid feed. The ranking is
+tested against the database in `tests/integration/test_locate_ranking.py`."""
 
 import pytest
 from httpx import AsyncClient
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.e2e
         ({"restrict": "opds"}, "http://testserver/locate?restrict=opds"),
     ],
 )
-async def test_a_valid_request_is_a_valid_feed_of_the_recommended_catalogs(
+async def test_a_valid_request_is_a_valid_feed(
     client: AsyncClient, seeded_catalogs: int, params: dict[str, str], self_href: str
 ) -> None:
     response = await client.get("/locate", params=params)
@@ -31,17 +31,9 @@ async def test_a_valid_request_is_a_valid_feed_of_the_recommended_catalogs(
     links = {link["rel"]: link for link in body["links"]}
     assert links["self"] == {"href": self_href, "type": OPDS_REGISTRY_MEDIA_TYPE, "rel": "self"}
     assert links["locate"]["templated"] is True
-    if "restrict" not in params:
-        assert body["metadata"]["numberOfItems"] == seeded_catalogs == len(body["catalogs"])
-
-
-async def test_language_does_not_filter_the_result(
-    client: AsyncClient, seeded_catalogs: int
-) -> None:
-    plain = (await client.get("/locate")).json()
-    finnish = (await client.get("/locate", headers={"Accept-Language": "fi"})).json()
-
-    assert finnish == plain
+    # No boundaries are loaded and the seeded catalogs declare no coverage: nothing to list.
+    assert body["metadata"]["numberOfItems"] == 0
+    assert not body.get("catalogs")
 
 
 @pytest.mark.parametrize(

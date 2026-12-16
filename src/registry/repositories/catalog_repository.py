@@ -22,11 +22,13 @@ from registry.core.errors import NotFoundError
 from registry.db.models.catalog import Catalog
 from registry.domain.catalog_view import CatalogView
 from registry.domain.links import IDENTITY_RELS
+from registry.domain.restrictions import Restrictions
 from registry.repositories.catalog_rows import (
     CATALOG_COLUMNS,
     build_catalog_from_row,
     fetch_rows,
 )
+from registry.repositories.place_repository import LOCATED_CATALOGS
 
 #: The feed and a single catalog may take a moment on a big registry, but not forever: a read that
 #: runs past this is cancelled and answered with a 503. Search has its own, much shorter.
@@ -64,6 +66,8 @@ SELECT {CATALOG_COLUMNS}
 """
 )
 
+_LOCATED = text(LOCATED_CATALOGS.replace("{columns}", CATALOG_COLUMNS))
+
 #: The hosts of the feeds the registry lists, for the dev console's deployed `/dev/fetch`.
 #: The host is what sits between `://` and the path of a `catalog` link.
 _REGISTERED_HOSTS = text(
@@ -94,6 +98,31 @@ class CatalogRepository:
         """The top-level feed's only query, in one statement. The service applies the primary,
         language-based sort on top of this order."""
         rows = await fetch_rows(self._session, _RECOMMENDED, {})
+        return [build_catalog_from_row(row) for row in rows]
+
+    async def fetch_located_catalogs(
+        self,
+        *,
+        lat: float | None,
+        lon: float | None,
+        near_metres: int,
+        restrictions: Restrictions,
+        cap: int,
+    ) -> Sequence[CatalogView]:
+        """`/locate`'s catalogs for a point, ranked, in one statement. No point: global only."""
+        rows = await fetch_rows(
+            self._session,
+            _LOCATED,
+            {
+                "lat": lat,
+                "lon": lon,
+                "near_metres": near_metres,
+                "opds": restrictions.opds,
+                "no_open": restrictions.no_open,
+                "no_audiobook": restrictions.no_audiobook,
+                "cap": cap,
+            },
+        )
         return [build_catalog_from_row(row) for row in rows]
 
     async def fetch_catalog_by_id(self, catalog_id: uuid.UUID) -> CatalogView | None:
