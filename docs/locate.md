@@ -109,6 +109,8 @@ Known gaps of this dataset:
   Kazakhstan) place readers in the country only. Renamed regions with unchanged borders (French
   overseas departments, Poland, Czechia, Guatemala) are mapped to their current codes.
 - **Kosovo** is not in our ISO country table, so it is skipped.
+- **The 20 km fallback does not cross ±180° longitude**, so a point just off the coast of Fiji
+  or Chukotka on the far side of that line is at sea.
 
 ## The `locate` link
 
