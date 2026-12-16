@@ -194,6 +194,14 @@ def run_smoke_checks(get: Get, *, deployed: bool = False) -> list[Check]:
     check("page 0 is refused with 422", beyond.status == UNPROCESSABLE, f"HTTP {beyond.status}")
     located = get("/locate?lat=48.85&lon=2.35", PLAIN)
     check("/locate answers a position", located.status == OK, f"HTTP {located.status}")
+    if located.status == OK:
+        # Without boundaries every reader gets global catalogs only, and nothing else says so.
+        scopes = [c["metadata"].get("coverage") for c in decode_body(located).get("catalogs", [])]
+        check(
+            "/locate places a reader in Paris (boundaries are loaded)",
+            any(scope != "global" for scope in scopes),
+            f"coverages returned: {scopes or 'none'}",
+        )
     half = get("/locate?lat=48.85", PLAIN)
     check(
         "/locate refuses one coordinate with 422",

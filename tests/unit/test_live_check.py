@@ -71,6 +71,7 @@ class FakeRegistry:
         self.vary = True
         self.console = True
         self.relay = False  # /dev/fetch mounted, as in a local run
+        self.boundaries = True  # loaded, so a reader in Paris gets a catalog that is not global
         self.edit: Callable[[str, list[str]], list[str]] = lambda query, titles: titles
 
     def __call__(self, path: str, headers: dict[str, str]) -> Reply:  # noqa: PLR0911 (a router)
@@ -90,7 +91,10 @@ class FakeRegistry:
             return answer({"title": "Not Found"}, offered, status=404)
         if url.path == "/locate":
             status = 200 if ("lat" in params) == ("lon" in params) else 422
-            return answer(feed_body(), offered, status=status)
+            body = feed_body(catalogs=1)
+            scope = "subdivisions" if self.boundaries else "global"
+            body["catalogs"][0]["metadata"]["coverage"] = scope
+            return answer(body, offered, status=status)
         if url.path == "/search":
             if params.get("page") == ["0"]:
                 return answer({"title": "Unprocessable"}, offered, status=422)
@@ -195,3 +199,12 @@ def test_a_deployed_service_must_not_have_the_fetch_route() -> None:
 
 def test_a_deployed_service_without_the_fetch_route_passes() -> None:
     assert failed(live_check.run_smoke_checks(FakeRegistry(), deployed=True)) == []
+
+
+def test_a_registry_without_boundaries_is_caught() -> None:
+    registry = FakeRegistry()
+    registry.boundaries = False
+
+    assert failed(live_check.run_smoke_checks(registry)) == [
+        "/locate places a reader in Paris (boundaries are loaded)"
+    ]

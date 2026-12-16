@@ -109,6 +109,15 @@ class Settings(BaseSettings):
         default=None,
         description="Public address the stored icons are served from, without a trailing slash.",
     )
+    locate_max_distance_km: int = Field(
+        default=100,
+        ge=1,
+        le=1000,
+        description=(
+            "How far a catalog's point may be from a reader for /locate to rank it by distance, "
+            "first. A starting value, expected to change with real data."
+        ),
+    )
 
     @model_validator(mode="after")
     def _admin_configuration_fails_closed(self) -> "Settings":

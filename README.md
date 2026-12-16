@@ -59,7 +59,7 @@ not the `*.run.app` address, for anything a reader device uses.
 |---|---|
 | `GET /?restrict=` | The top-level feed, `application/opds-registry+json`, ranked by `Accept-Language`. See [Restricting](#restricting-the-feed-and-search) |
 | `GET /search?query=&page=&restrict=` | Search, 50 per page and at most 100 results (`page` is 1 or 2), same media type. An empty query returns an empty feed |
-| `GET /locate?lat=&lon=&restrict=` | Catalogs for a place, same media type. WGS84 decimal degrees, both or neither; anything else is 422. For now it returns every recommended catalog the restrictions allow, whatever the place |
+| `GET /locate?lat=&lon=&restrict=` | Catalogs for a place, same media type. WGS84 decimal degrees, both or neither; anything else is 422. Catalogs near the reader first, then their region's, country's and the world's. See [`docs/locate.md`](docs/locate.md) |
 | `GET /catalogs/{id}` | One catalog, `application/opds-catalog+json`. 404 problem+json if unknown, 422 if the uuid is malformed |
 | `GET /dev` | The console. Reading a library's own feed from it works only on a local run |
 | `GET /health/live` | Liveness. Does not touch the database |

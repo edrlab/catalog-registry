@@ -47,6 +47,7 @@ async def read_locate_results(
             reader,
             lat=lat,
             lon=lon,
+            max_distance_km=request.app.state.settings.locate_max_distance_km,
             base_url=request.app.state.settings.base_url,
             restrictions=parse_restrictions(restrict),
         )

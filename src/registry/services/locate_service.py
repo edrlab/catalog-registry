@@ -1,27 +1,36 @@
-"""`/locate`: the catalogs for a reader's place.
+"""`/locate`: the catalogs for a reader's place, ranked by the repository in one statement.
 
-Matching a position to catalogs is not built yet. Until it is, every request gets the
-recommended catalogs its restrictions allow, so a client can wire the call against real, valid
-data. Language plays no part here, unlike the top-level feed.
+With coordinates: catalogs near the point, then those covering its subdivisions, its country,
+and the world. Without: global catalogs only, since there is no place to rank by. Language plays
+no part here, unlike the top-level feed. Catalogs that declared no coverage never appear.
 """
 
-from typing import Any
+from typing import Any, Final
 
-from registry.domain.restrictions import NO_RESTRICTIONS, Restrictions, allows
+from registry.domain.restrictions import NO_RESTRICTIONS, Restrictions
 from registry.rendering.locate_renderer import render_locate_results
-from registry.repositories.protocols import CatalogReader
+from registry.repositories.protocols import CatalogLocator
+
+#: Like the top-level feed, `/locate` does not paginate; this bounds the answer.
+LOCATE_CAP: Final = 100
 
 
 async def resolve_locate(
-    reader: CatalogReader,
+    locator: CatalogLocator,
     *,
     lat: float | None,
     lon: float | None,
+    max_distance_km: int,
     base_url: str,
     restrictions: Restrictions = NO_RESTRICTIONS,
 ) -> dict[str, Any]:
-    """The repository's order is kept: `created_at DESC, title`."""
-    catalogs = [c for c in await reader.fetch_recommended_catalogs() if allows(c, restrictions)]
+    catalogs = await locator.fetch_located_catalogs(
+        lat=lat,
+        lon=lon,
+        near_metres=max_distance_km * 1000,
+        restrictions=restrictions,
+        cap=LOCATE_CAP,
+    )
     return render_locate_results(
         catalogs, lat=lat, lon=lon, base_url=base_url, restrictions=restrictions
     )
