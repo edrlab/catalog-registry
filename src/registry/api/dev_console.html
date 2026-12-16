@@ -132,7 +132,37 @@ th{color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase;lett
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const PRESETS=[['Recommended feed','/'],['Search: paris','/search?query=paris'],['Typo: parsi','/search?query=parsi'],['Accents: numerique','/search?query=numerique'],['Empty search','/search?query='],['Page 2','/search?query=library&page=2'],['Past the cap (422)','/search?query=library&page=3']];
+// `/locate` for a position: the browser's own (it asks first), or one typed or pasted from a map.
+// Two decimals (about 1.1 km), as docs/locate.md asks of clients: the platform logs the URL.
+const located=(lat,lon)=>`/locate?lat=${(+lat).toFixed(2)}&lon=${(+lon).toFixed(2)}`;
+// Each request and view change counts up, so a position that arrives after one is dropped.
+let pick=0;
+function myPosition(stale){
+  return new Promise(done=>{
+    if(!navigator.geolocation){alert('This browser cannot share its position.');return done(null)}
+    let open=true,quit;
+    const end=(path,why)=>{if(!open)return;open=false;clearTimeout(quit);if(why&&!stale())alert('No position: '+why);done(path)};
+    // A permission prompt closed without an answer calls neither callback, so stop waiting.
+    quit=setTimeout(()=>end(null,'the browser did not answer. Try again.'),30000);
+    navigator.geolocation.getCurrentPosition(p=>end(located(p.coords.latitude,p.coords.longitude)),e=>end(null,e.message),{timeout:10000});
+  });
+}
+// "48.85, 2.35" as a map copies it; "48,85; 2,35" or "48,85 2,35" with decimal commas.
+const NUM='(-?\\d+(?:\\.\\d+)?)';
+const DOT_PAIR=new RegExp(`^${NUM}\\s*[,;\\s]\\s*${NUM}$`),COMMA_PAIR=new RegExp(`^${NUM}\\s*[;\\s]\\s*${NUM}$`);
+function parsePosition(v){
+  const s=v.trim();
+  const m=s.match(DOT_PAIR)||s.replace(/,/g,'.').match(COMMA_PAIR);
+  return m?located(m[1],m[2]):null;
+}
+function askPosition(){
+  const v=prompt('Latitude, longitude, as copied from a map (e.g. 48.85, 2.35 or 48,85; 2,35):');
+  if(!v)return null;
+  const p=parsePosition(v);
+  if(!p)alert('Expected latitude then longitude, e.g. 48.85, 2.35 or 48,85; 2,35.');
+  return p;
+}
+const PRESETS=[['Recommended feed','/'],['Search: paris','/search?query=paris'],['Typo: parsi','/search?query=parsi'],['Accents: numerique','/search?query=numerique'],['Empty search','/search?query='],['Page 2','/search?query=library&page=2'],['Past the cap (422)','/search?query=library&page=3'],['Locate: my position',myPosition],['Locate: enter coordinates',askPosition],['Locate: no position','/locate']];
 const LANGS=['','fr','en','it','fr-FR,fr;q=0.9,en;q=0.5','en-US,en;q=0.9','de,fr;q=0.5','*'];
 const TABS=['Preview','Response','Headers','Raw','curl','Compare'];
 const COLORS={gray:'#6b7280',red:'#dc2626',yellow:'#ca8a04',blue:'#2563eb',green:'#16a34a',purple:'#9333ea',orange:'#ea580c',pink:'#db2777'};
@@ -159,7 +189,7 @@ function hl(obj){
 }
 function copy(text,btn){navigator.clipboard?.writeText(text);const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,900)}
 
-const ALLOWED=['/','/search?query=paris','/catalogs/<uuid>'];
+const ALLOWED=['/','/search?query=paris','/locate?lat=48.8534&lon=2.3488','/catalogs/<uuid>'];
 function friendly(detail,status){
   const d=Array.isArray(detail)?detail[0]:null,field=d?.loc?.[1],e=new Error();
   if(field==='path'){e.title="That path can't be simulated";e.hint='The console only calls the public reads, so it cannot call itself or any other route.';e.examples=ALLOWED}
@@ -238,6 +268,7 @@ addEventListener('hashchange',async()=>{
 });
 
 async function send(){
+  pick++;
   const path=$('path').value.trim()||'/';
   saveHash();selected=nextSel;nextSel=null;tab=nextTab||'Preview';nextTab=null;
   try{last=await call(path,$('client').value)}
@@ -455,6 +486,7 @@ function highlight(text,ts){
 }
 let sToken=0,sItems=[],sNext=null,sSel=null,sQuery='',sTimer=null,sBusy=false;
 function showView(v,quiet=false){
+  pick++;
   const search=v==='search';
   document.querySelectorAll('.bar,#status,.grid').forEach(e=>e.hidden=search);$('sv').hidden=!search;
   document.querySelectorAll('.views button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
@@ -542,7 +574,10 @@ const sSchedule=()=>{$('sclear').hidden=!$('sq').value;clearTimeout(sTimer);sTim
   for(const[k,c]of Object.entries(clients)){const o=el('option',null,`${c.label} \u00b7 ${c.source}`);o.value=k;$('client').append(o)}
   $('client').value='browser';
   LANGS.forEach(l=>{const o=el('option',null,l||'(none)');o.value=l;$('lang').append(o)});
-  PRESETS.forEach(([n,pth])=>{const b=el('button',null,n);b.onclick=()=>{$('path').value=pth;compareHtml=null;send()};$('presets').append(b)});
+  PRESETS.forEach(([n,pth])=>{const b=el('button',null,n);b.onclick=async()=>{
+    const mine=++pick,stale=()=>mine!==pick;let p=pth;
+    if(typeof pth==='function'){b.textContent=n+'…';p=await pth(stale);b.textContent=n}
+    if(p==null||stale())return;$('path').value=p;compareHtml=null;send()};$('presets').append(b)});
   loadHash();
   ['ropds','rnoopen','rnoaudio'].forEach(id=>{$(id).onchange=()=>{if($('sv').hidden)send();else sSearch(false)}});
   ['sclient'].forEach(id=>{for(const[k,c]of Object.entries(clients)){const o=el('option',null,c.label.split(' (')[0]);o.value=k;$(id).append(o)}$(id).value='browser'});

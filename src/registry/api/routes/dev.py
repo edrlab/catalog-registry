@@ -1,4 +1,4 @@
-"""The console: a page to try search and the feed as the real reader apps would.
+"""The console: a page to try search, `/locate` and the feed as the real reader apps would.
 
 Mounted in every environment (see `create_app`). It reads only public data, through paths the
 registry already serves, and one console request makes exactly one request to the app, so it adds
@@ -80,12 +80,15 @@ CLIENTS: Final[dict[str, dict[str, Any]]] = {
     },
 }
 
-#: Only the public reads. No `/dev` (no recursion), no health, no docs.
 #: What an `Accept-Language` value is made of (RFC 9110 §12.5.4). Anything else is refused before it
 #: becomes a header, so the field cannot carry control characters or anything unexpected.
 _LANGUAGE: Final = r"^[A-Za-z0-9,;=.*\- ]*$"
 
-_PATH: Final = r"^/(\?restrict=[A-Za-z0-9,%-]*|search(\?[^#\s]*)?|catalogs/[0-9a-fA-F-]{36})?$"
+#: Only the public reads: the feed, search, locate and a catalog. No `/dev` (no recursion), no
+#: health, no docs.
+_PATH: Final = (
+    r"^/(\?restrict=[A-Za-z0-9,%-]*|(search|locate)(\?[^#\s]*)?|catalogs/[0-9a-fA-F-]{36})?$"
+)
 
 #: What the page ships with, so the file also works opened on its own.
 _DEFAULT_CONFIG: Final = '{"environment":"local","fetch":true}'
