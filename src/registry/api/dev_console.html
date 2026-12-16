@@ -557,7 +557,9 @@ const sSchedule=()=>{$('sclear').hidden=!$('sq').value;clearTimeout(sTimer);sTim
   for(const[k,c]of Object.entries(clients)){const o=el('option',null,`${c.label} \u00b7 ${c.source}`);o.value=k;$('client').append(o)}
   $('client').value='browser';
   LANGS.forEach(l=>{const o=el('option',null,l||'(none)');o.value=l;$('lang').append(o)});
-  PRESETS.forEach(([n,pth])=>{const b=el('button',null,n);b.onclick=async()=>{const p=typeof pth==='function'?await pth():pth;if(p==null)return;$('path').value=p;compareHtml=null;send()};$('presets').append(b)});
+  // A position can arrive after a later click; only the latest click counts.
+  let pick=0;
+  PRESETS.forEach(([n,pth])=>{const b=el('button',null,n);b.onclick=async()=>{const mine=++pick;const p=typeof pth==='function'?await pth():pth;if(p==null||mine!==pick)return;$('path').value=p;compareHtml=null;send()};$('presets').append(b)});
   loadHash();
   ['ropds','rnoopen','rnoaudio'].forEach(id=>{$(id).onchange=()=>{if($('sv').hidden)send();else sSearch(false)}});
   ['sclient'].forEach(id=>{for(const[k,c]of Object.entries(clients)){const o=el('option',null,c.label.split(' (')[0]);o.value=k;$(id).append(o)}$(id).value='browser'});
