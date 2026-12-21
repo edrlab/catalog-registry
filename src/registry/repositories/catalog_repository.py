@@ -106,6 +106,7 @@ class CatalogRepository:
         lat: float | None,
         lon: float | None,
         near_metres: int,
+        nearby_metres: int,
         restrictions: Restrictions,
         cap: int,
     ) -> Sequence[CatalogView]:
@@ -117,6 +118,7 @@ class CatalogRepository:
                 "lat": lat,
                 "lon": lon,
                 "near_metres": near_metres,
+                "nearby_metres": nearby_metres,
                 "opds": restrictions.opds,
                 "no_open": restrictions.no_open,
                 "no_audiobook": restrictions.no_audiobook,

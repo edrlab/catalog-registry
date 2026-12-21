@@ -1,8 +1,9 @@
 """`/locate`: the catalogs for a reader's place, ranked by the repository in one statement.
 
-With coordinates: catalogs near the point, then those covering its subdivisions, its country,
-and the world. Without: global catalogs only, since there is no place to rank by. Language plays
-no part here, unlike the top-level feed. Catalogs that declared no coverage never appear.
+With coordinates: catalogs near the point, then those covering its subdivisions and the ones
+nearby, its country and the ones nearby, and the world. Without: global catalogs only, since there
+is no place to rank by. Language plays no part here, unlike the top-level feed. Catalogs that
+declared no coverage never appear.
 """
 
 from typing import Any, Final
@@ -21,6 +22,7 @@ async def resolve_locate(
     lat: float | None,
     lon: float | None,
     max_distance_km: int,
+    nearby_distance_km: int,
     base_url: str,
     restrictions: Restrictions = NO_RESTRICTIONS,
 ) -> dict[str, Any]:
@@ -28,6 +30,7 @@ async def resolve_locate(
         lat=lat,
         lon=lon,
         near_metres=max_distance_km * 1000,
+        nearby_metres=nearby_distance_km * 1000,
         restrictions=restrictions,
         cap=LOCATE_CAP,
     )

@@ -41,6 +41,7 @@ class CatalogLocator(Protocol):
         lat: float | None,
         lon: float | None,
         near_metres: int,
+        nearby_metres: int,
         restrictions: Restrictions,
         cap: int,
     ) -> Sequence[CatalogLike]: ...

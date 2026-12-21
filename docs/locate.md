@@ -2,7 +2,8 @@
 
 `GET /locate` answers with the catalogs for a reader's place. A reading app sends the reader's
 position and gets back a list of catalogs, in the same shape as the top-level feed: the ones the
-reader can use near them first, then their region's, their country's, and the world's.
+reader can use near them first, then their region's and the regions nearby, their country's and
+the countries nearby, and the world's.
 
 ## Try it
 
@@ -16,6 +17,7 @@ enter, and shows the answer as each reader app would receive it.
 | Montreuil, next to Paris | [/locate?lat=48.8617&lon=2.4413](https://registry.thoriumreader.com/locate?lat=48.8617&lon=2.4413) |
 | Brussels | [/locate?lat=50.8503&lon=4.3517](https://registry.thoriumreader.com/locate?lat=50.8503&lon=4.3517) |
 | Ghent, Flanders | [/locate?lat=51.0543&lon=3.7174](https://registry.thoriumreader.com/locate?lat=51.0543&lon=3.7174) |
+| Dunkerque, 10 km from Flanders | [/locate?lat=51.0343&lon=2.3768](https://registry.thoriumreader.com/locate?lat=51.0343&lon=2.3768) |
 | Liège, Wallonia | [/locate?lat=50.6326&lon=5.5797](https://registry.thoriumreader.com/locate?lat=50.6326&lon=5.5797) |
 | Sion, Valais | [/locate?lat=46.2331&lon=7.3606](https://registry.thoriumreader.com/locate?lat=46.2331&lon=7.3606) |
 | Geneva | [/locate?lat=46.2044&lon=6.1432](https://registry.thoriumreader.com/locate?lat=46.2044&lon=6.1432) |
@@ -60,14 +62,22 @@ Language plays no part: `Accept-Language` does not filter or reorder `/locate`, 
 
 ## How catalogs are ranked
 
-The reader's point is placed in a country and its subdivisions (below). Then, in one statement:
+The reader's point is placed in a country and its subdivisions, and near every other country and
+subdivision within the nearby distance (50 km) (below). Then, in one statement:
 
 1. **Near**: every catalog with a point within the max distance (100 km), nearest first, whatever
    its coverage: a city library, but also a region's or a small country's that was given a point.
 2. **Region**: `subdivisions` catalogs covering a subdivision the reader is in, the most specific
    first: a department's catalog before its region's.
-3. **Country**: `country` catalogs for the reader's country.
-4. **World**: `global` catalogs.
+3. **Nearby region**: `subdivisions` catalogs covering a subdivision the reader is near, nearest
+   first.
+4. **Country**: `country` catalogs for the reader's country.
+5. **Nearby country**: `country` catalogs for a country the reader is near, nearest first.
+6. **World**: `global` catalogs.
+
+A reader in Dunkerque gets Nord's catalogs, then Flanders' (10 km away), then France's, then
+Belgium's. A region across a border or a department line ranks above the reader's own country,
+never above the reader's own region.
 
 A catalog appears once, in its best tier; ties break on title. At most 100. Catalogs that declared
 no coverage never appear; published catalogs that are not recommended do. Drafts never do.
@@ -76,7 +86,8 @@ A point given to a national or regional catalog makes it rank first for every re
 max distance, even across a border: that is how a Monaco catalog reaches readers in Nice. Give such
 a catalog a point only when that is wanted.
 
-The max distance is the setting `REGISTRY_LOCATE_MAX_DISTANCE_KM` (default 100).
+The max distance is the setting `REGISTRY_LOCATE_MAX_DISTANCE_KM` (default 100). The nearby
+distance is `REGISTRY_LOCATE_NEARBY_DISTANCE_KM` (default 50; 0 turns the nearby tiers off).
 
 ## Placing a reader
 
@@ -98,7 +109,12 @@ reader gets global catalogs only, which `make live-check` reports.
 - A point is in every shape that contains it, and in every ancestor of those subdivisions
   (`subdivisions.parent_code`): a reader in Bobigny is in `FR-93` and `FR-IDF`.
 - A point in no shape (a coast drawn coarsely, a small island) takes the nearest shape within
-  20 km; beyond that it is at sea and the reader gets global catalogs only.
+  20 km; beyond that it is in nothing.
+- A point is near every shape within the nearby distance that it is not in, and near the
+  ancestors of those subdivisions unless it is in them: a reader in Dunkerque is near `BE-VWV`
+  and `BE-VLG`, but not near `FR-HDF`, which it is in. A point at sea farther than the nearby
+  distance from every shape gets no region or country catalogs: only those with a point within the
+  max distance, and global ones.
 - Countries come from the country shapes, so Monaco, Andorra, Liechtenstein and San Marino, which
   have no region shapes, still resolve.
 
@@ -111,8 +127,8 @@ Known gaps of this dataset:
   Kazakhstan) place readers in the country only. Renamed regions with unchanged borders (French
   overseas departments, Poland, Czechia, Guatemala) are mapped to their current codes.
 - **Kosovo** is not in our ISO country table, so it is skipped.
-- **The 20 km fallback does not cross ±180° longitude**, so a point just off the coast of Fiji
-  or Chukotka on the far side of that line is at sea.
+- **The 20 km fallback and the nearby distance do not cross ±180° longitude**, so a point just off
+  the coast of Fiji or Chukotka on the far side of that line is at sea.
 
 ## The `locate` link
 
@@ -163,6 +179,6 @@ reads the body.
 | `repositories/place_repository.py` | Placing a point (`READER_PLACE`) and the ranking (`LOCATED_CATALOGS`) |
 | `cli/boundaries.py` | `make boundaries`: the datasets and the loader |
 | `tests/integration/test_locate_ranking.py` | Every ranking rule, on invented shapes |
-| `tests/integration/test_boundaries.py` | Loading, placing, the 20 km coast rule |
+| `tests/integration/test_boundaries.py` | Loading, placing, the 20 km coast rule, nearby places |
 | `scripts/locate_check.py` | `make locate-check`: real places against a loaded database |
 | `make live-check` | The feed's media type and `locate` link; `/locate` places a reader in Paris |

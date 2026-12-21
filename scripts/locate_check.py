@@ -2,8 +2,9 @@
 
     make locate-check            # the database REGISTRY_DATABASE_URL names, read-only
 
-Each case names a point and the codes it must resolve to (a subset: a point may also be in more).
-`None` means the point is at sea or in no shape and must resolve to nothing. Read-only, so it is
+Each case names a point and the codes it must resolve to (a subset: a point may also be in more),
+and the codes it must be near, within the nearby distance setting. `None` means the point is at
+sea or in no shape and must be in nothing. Read-only, so it is
 safe on any database that has `make boundaries` loaded.
 """
 
@@ -17,6 +18,9 @@ from registry.core.config import Settings
 from registry.db.session import build_session_factory, create_database_engine
 from registry.repositories.place_repository import ReaderPlace, fetch_reader_place
 
+#: The near expectations below are written for this distance; a smaller setting skips them.
+NEAR_EXPECTATIONS_METRES = 50_000
+
 
 @dataclass(frozen=True, slots=True)
 class Case:
@@ -25,10 +29,11 @@ class Case:
     lon: float
     #: Codes the place must include; `None` for a point that must resolve to nothing.
     expected: frozenset[str] | None
+    near: frozenset[str] = frozenset()
 
 
-def case(name: str, lat: float, lon: float, *codes: str) -> Case:
-    return Case(name, lat, lon, frozenset(codes) if codes else None)
+def case(name: str, lat: float, lon: float, *codes: str, near: tuple[str, ...] = ()) -> Case:
+    return Case(name, lat, lon, frozenset(codes) if codes else None, frozenset(near))
 
 
 CASES = (
@@ -44,6 +49,8 @@ CASES = (
     case("Brussels", 50.8503, 4.3517, "BE", "BE-BRU"),
     case("Liège", 50.6326, 5.5797, "BE", "BE-WAL"),
     case("Ghent", 51.0543, 3.7174, "BE", "BE-VLG"),
+    # Near a border: Flanders and Belgium are about 10 km away.
+    case("Dunkerque", 51.0343, 2.3768, "FR", "FR-59", "FR-HDF", near=("BE-VLG", "BE")),
     case("Geneva", 46.2044, 6.1432, "CH", "CH-GE"),
     case("Sion, Valais", 46.2331, 7.3606, "CH", "CH-VS"),
     case("Helsinki", 60.1699, 24.9384, "FI", "FI-18"),
@@ -77,24 +84,31 @@ CASES = (
 
 
 def describe(place: ReaderPlace) -> str:
-    return ", ".join(sorted(place.countries | place.subdivisions)) or "nothing"
+    found = ", ".join(sorted(place.countries | place.subdivisions)) or "nothing"
+    return f"{found}; near {', '.join(sorted(place.near))}" if place.near else found
 
 
 async def run(settings: Settings) -> int:
     engine = create_database_engine(settings)
+    nearby_metres = settings.locate_nearby_distance_km * 1000
     failures = 0
     try:
         async with build_session_factory(engine)() as session:
             await session.execute(text("SET TRANSACTION READ ONLY"))
             for item in CASES:
-                place = await fetch_reader_place(session, lat=item.lat, lon=item.lon)
+                place = await fetch_reader_place(
+                    session, lat=item.lat, lon=item.lon, nearby_metres=nearby_metres
+                )
                 found = place.countries | place.subdivisions
                 ok = not found if item.expected is None else item.expected <= found
+                near_ok = nearby_metres < NEAR_EXPECTATIONS_METRES or item.near <= place.near
+                ok = ok and near_ok
                 failures += not ok
                 expected = "nothing" if item.expected is None else ", ".join(sorted(item.expected))
                 print(f"{'ok  ' if ok else 'FAIL'} {item.name:<28} {describe(place)}")
                 if not ok:
-                    print(f"     expected at least: {expected}")
+                    near = f"; near {', '.join(sorted(item.near))}" if item.near else ""
+                    print(f"     expected at least: {expected}{near}")
     finally:
         await engine.dispose()
     print(f"\n{len(CASES) - failures}/{len(CASES)} places resolved as expected")
