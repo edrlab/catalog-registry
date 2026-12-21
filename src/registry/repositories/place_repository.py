@@ -40,8 +40,9 @@ def _box(metres: str) -> str:
     """
     degrees = f"(CAST({metres} AS float8) / 110574)"
     far = f"LEAST(abs(CAST(:lat AS float8)) + {degrees}, 90)"
+    # At a pole the half-width is 360°, so the box spans -180° to 180° from any reader longitude.
     return (
-        f"ST_Expand({_POINT}, {degrees} / GREATEST(cos(radians({far})), {degrees} / 180),"
+        f"ST_Expand({_POINT}, {degrees} / GREATEST(cos(radians({far})), {degrees} / 360),"
         f" {degrees})"
     )
 

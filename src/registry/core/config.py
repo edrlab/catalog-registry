@@ -121,10 +121,11 @@ class Settings(BaseSettings):
     locate_nearby_distance_km: int = Field(
         default=50,
         ge=0,
-        le=1000,
+        le=200,
         description=(
             "How far a region or country may be from a reader for /locate to also rank its "
-            "catalogs, after the reader's own. 0 turns it off."
+            "catalogs, after the reader's own. 0 turns it off. At most 200, since every "
+            "request measures each boundary piece within it."
         ),
     )
 
