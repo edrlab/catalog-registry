@@ -1,7 +1,7 @@
 """`/locate`'s ranking, on invented squares: France with Paris (FR-75C) and Seine-Saint-Denis
-(FR-93) inside it, Belgium beside it. Distances run along a meridian, where a degree of latitude
-is about 111.1 km at this latitude; the tests keep 2 km clear of the 100 km edge so they do not
-depend on the spheroid."""
+(FR-93) inside it, Belgium beside it, and for the nearby tiers a French-Belgian border. Distances
+run along a meridian, where a degree of latitude is about 111.1 km at this latitude; the tests keep
+2 km clear of the 100 km edge so they do not depend on the spheroid."""
 
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -73,11 +73,18 @@ async def located(
     session: AsyncSession,
     lat: float | None = LAT,
     lon: float | None = LON,
+    *,
     restrictions: Restrictions = NO_RESTRICTIONS,
     cap: int = 100,
+    nearby_metres: int = 50_000,
 ) -> list[str]:
     found = await CatalogRepository(session).fetch_located_catalogs(
-        lat=lat, lon=lon, near_metres=100_000, restrictions=restrictions, cap=cap
+        lat=lat,
+        lon=lon,
+        near_metres=100_000,
+        nearby_metres=nearby_metres,
+        restrictions=restrictions,
+        cap=cap,
     )
     return [c.title for c in found]
 
@@ -146,6 +153,67 @@ async def test_a_national_catalog_with_a_point_reaches_a_neighbouring_country(
     assert await located(db_session, 50.95, 4.5) == []  # 150 km away, and not in France
 
 
+@pytest.fixture
+async def border(db_session: AsyncSession, tmp_path: Path) -> None:
+    """Nord (FR-59) with Pas-de-Calais below it and West Flanders (BE-VWV) to its east, 0.3° each.
+
+    A reader at (50.95, 2.2) is in Nord, 7 km from West Flanders (0.1° of longitude at that
+    latitude) and 17 km from Pas-de-Calais (0.15° of latitude).
+    """
+    shapes = write(
+        tmp_path / "border.geojson",
+        feature("FR", "FR-59", square(2.0, 50.8, 0.3)),
+        feature("FR", "FR-62", square(2.0, 50.5, 0.3)),
+        feature("BE", "BE-VWV", square(2.3, 50.8, 0.3)),
+    )
+    await load_boundaries(db_session, source("test-border"), shapes)
+
+
+@pytest.fixture
+async def border_catalogs(add: Add, border: None) -> None:
+    await add("Global", "global")
+    await add("Belgium", "country", country="BE")
+    await add("France", "country", country="FR")
+    await add("Flanders", "subdivisions", country="BE", subdivisions=["BE-VLG"])
+    await add("Pas-de-Calais", "subdivisions", country="FR", subdivisions=["FR-62"])
+    await add("Hauts-de-France", "subdivisions", country="FR", subdivisions=["FR-HDF"])
+    await add("Nord", "subdivisions", country="FR", subdivisions=["FR-59"])
+
+
+@pytest.mark.usefixtures("border_catalogs")
+async def test_regions_and_countries_nearby_follow_the_readers_own(
+    db_session: AsyncSession,
+) -> None:
+    """Own regions, nearby regions nearest first, own country, nearby countries, the world."""
+    assert await located(db_session, 50.95, 2.2) == [
+        "Nord",
+        "Hauts-de-France",
+        "Flanders",
+        "Pas-de-Calais",
+        "France",
+        "Belgium",
+        "Global",
+    ]
+
+
+@pytest.mark.usefixtures("border_catalogs")
+async def test_nearby_stops_at_the_distance_setting(db_session: AsyncSession) -> None:
+    assert await located(db_session, 50.95, 2.2, nearby_metres=10_000) == [
+        "Nord",
+        "Hauts-de-France",
+        "Flanders",
+        "France",
+        "Belgium",
+        "Global",
+    ]
+    assert await located(db_session, 50.95, 2.2, nearby_metres=0) == [
+        "Nord",
+        "Hauts-de-France",
+        "France",
+        "Global",
+    ]
+
+
 async def test_without_coordinates_or_off_the_coast_only_global_catalogs_come(
     db_session: AsyncSession, add: Add
 ) -> None:
@@ -155,6 +223,8 @@ async def test_without_coordinates_or_off_the_coast_only_global_catalogs_come(
 
     assert await located(db_session, None, None) == ["Global"]
     assert await located(db_session, 49.5, 2.5) == ["Global"]  # 55 km north of France
+    # 33 km north of France and 44 km from Seine-Saint-Denis: both are near.
+    assert await located(db_session, 49.3, 2.5) == ["Department", "Country", "Global"]
 
 
 async def test_drafts_are_left_out_and_unrecommended_catalogs_are_not(

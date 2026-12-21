@@ -36,8 +36,10 @@ def write(path: Path, *features: dict[str, Any]) -> Path:
     return path
 
 
-async def place(session: AsyncSession, lat: float, lon: float) -> ReaderPlace:
-    return await fetch_reader_place(session, lat=lat, lon=lon)
+async def place(
+    session: AsyncSession, lat: float, lon: float, nearby_metres: int = 0
+) -> ReaderPlace:
+    return await fetch_reader_place(session, lat=lat, lon=lon, nearby_metres=nearby_metres)
 
 
 @pytest.fixture
@@ -60,6 +62,24 @@ async def france(db_session: AsyncSession, tmp_path: Path) -> None:
 @pytest.mark.usefixtures("france")
 async def test_a_point_takes_its_subdivision_and_every_ancestor(db_session: AsyncSession) -> None:
     found = await place(db_session, 48.85, 2.35)
+
+    assert found == ReaderPlace(frozenset({"FR"}), frozenset({"FR-75C", "FR-IDF"}))
+
+
+@pytest.mark.usefixtures("france")
+async def test_a_subdivision_nearby_comes_with_its_parents(db_session: AsyncSession) -> None:
+    """0.05° east of Paris at 48.85° N is 3.7 km: near it within 5 km, not within 2 km."""
+    assert await place(db_session, 48.85, 2.45, 5_000) == ReaderPlace(
+        frozenset({"FR"}), frozenset(), frozenset({"FR-75C", "FR-IDF"})
+    )
+    assert await place(db_session, 48.85, 2.45, 2_000) == ReaderPlace(
+        frozenset({"FR"}), frozenset()
+    )
+
+
+@pytest.mark.usefixtures("france")
+async def test_a_place_the_reader_is_in_is_not_also_near(db_session: AsyncSession) -> None:
+    found = await place(db_session, 48.85, 2.35, 50_000)
 
     assert found == ReaderPlace(frozenset({"FR"}), frozenset({"FR-75C", "FR-IDF"}))
 
