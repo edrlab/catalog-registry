@@ -114,6 +114,14 @@ async def test_the_coast_fallback_widens_east_and_west_towards_the_poles(
     assert (await place(db_session, 70.0, 18.6)).countries == frozenset()  # 23 km out
 
 
+async def test_near_reaches_across_a_pole(db_session: AsyncSession, tmp_path: Path) -> None:
+    """At 89.9° N, a shape on the far meridian is 22 km away through the pole."""
+    polar = feature("NO", None, square(90.0, 89.85, 0.05))
+    await load_boundaries(db_session, source("countries"), write(tmp_path / "p.geojson", polar))
+
+    assert (await place(db_session, 89.9, -90.0, 50_000)).near == {"NO"}
+
+
 async def test_the_coast_fallback_looks_in_every_dataset(
     db_session: AsyncSession, tmp_path: Path
 ) -> None:

@@ -18,6 +18,9 @@ from registry.core.config import Settings
 from registry.db.session import build_session_factory, create_database_engine
 from registry.repositories.place_repository import ReaderPlace, fetch_reader_place
 
+#: The near expectations below are written for this distance; a smaller setting skips them.
+NEAR_EXPECTATIONS_METRES = 50_000
+
 
 @dataclass(frozen=True, slots=True)
 class Case:
@@ -98,7 +101,8 @@ async def run(settings: Settings) -> int:
                 )
                 found = place.countries | place.subdivisions
                 ok = not found if item.expected is None else item.expected <= found
-                ok = ok and item.near <= place.near
+                near_ok = nearby_metres < NEAR_EXPECTATIONS_METRES or item.near <= place.near
+                ok = ok and near_ok
                 failures += not ok
                 expected = "nothing" if item.expected is None else ", ".join(sorted(item.expected))
                 print(f"{'ok  ' if ok else 'FAIL'} {item.name:<28} {describe(place)}")

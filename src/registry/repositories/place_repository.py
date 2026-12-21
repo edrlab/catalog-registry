@@ -32,14 +32,16 @@ def _box(metres: str) -> str:
     """The box, in degrees, holding every place within `metres` (a SQL expression) of the point.
 
     A degree of latitude is at least 110 574 m, one of longitude that times the cosine of the
-    latitude. Only shapes touching it are measured, so a point far out at sea is settled by the
-    index alone.
+    latitude. The longitude bound uses the box's edge farthest from the equator, where degrees
+    are shortest, and spans every longitude once the box reaches a pole. Only shapes touching it
+    are measured, so a point far out at sea is settled by the index alone.
     shortcut: the box does not wrap at ±180°, so a place across the antimeridian (Fiji, Chukotka)
     is neither the coast fallback nor near; wrap it if a catalog there ever needs it.
     """
     degrees = f"(CAST({metres} AS float8) / 110574)"
+    far = f"LEAST(abs(CAST(:lat AS float8)) + {degrees}, 90)"
     return (
-        f"ST_Expand({_POINT}, {degrees} / GREATEST(cos(radians(CAST(:lat AS float8))), 0.01),"
+        f"ST_Expand({_POINT}, {degrees} / GREATEST(cos(radians({far})), {degrees} / 180),"
         f" {degrees})"
     )
 

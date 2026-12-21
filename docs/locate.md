@@ -113,7 +113,8 @@ reader gets global catalogs only, which `make live-check` reports.
 - A point is near every shape within the nearby distance that it is not in, and near the
   ancestors of those subdivisions unless it is in them: a reader in Dunkerque is near `BE-VWV`
   and `BE-VLG`, but not near `FR-HDF`, which it is in. A point at sea farther than the nearby
-  distance from every shape gets global catalogs only.
+  distance from every shape gets no region or country catalogs: only those with a point within the
+  max distance, and global ones.
 - Countries come from the country shapes, so Monaco, Andorra, Liechtenstein and San Marino, which
   have no region shapes, still resolve.
 
