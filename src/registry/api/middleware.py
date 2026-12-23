@@ -14,15 +14,16 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from registry.core.constants import HEADER_REQUEST_ID
 
 #: `nosniff` because JSON must never be sniffed into something
-#: executable; `Referrer-Policy` because a catalog URL names a library a reader borrows from,
-#: and that path should not travel in a `Referer`; `X-Frame-Options` because nothing here is
+#: executable; `Referrer-Policy` because a catalog URL names a library a reader borrows from
+#: and a `/locate` URL holds the reader's position: neither may travel in a `Referer`, not even to
+#: this server, whose host logs that header; `X-Frame-Options` because nothing here is
 #: meant to be framed and the back office (v1.0) must not be.
 #:
 #: `Strict-Transport-Security` is absent deliberately, it belongs at the ingress, and sending
 #: it over plain HTTP in development teaches a browser to refuse `http://localhost`.
 SECURITY_HEADERS = {
     "x-content-type-options": "nosniff",
-    "referrer-policy": "strict-origin-when-cross-origin",
+    "referrer-policy": "no-referrer",
     "x-frame-options": "DENY",
 }
 
