@@ -53,10 +53,18 @@ Each of these is the public API's usual 422, with FastAPI's `detail` list naming
 - a value out of range (`lat=90.01`, `lon=-180.01`)
 - `NaN`, `inf`, or anything that is not a number
 
-Two decimals (about 1.1 km) are plenty, and a client should round before sending. The app writes
-no access log and never logs a URL, but the platform in front of it may: Cloud Run's request log
-keeps the full URL, query string included. Rounding on the client is what keeps exact positions out
-of it.
+Two decimals (about 1.1 km) are plenty, and a client should round before sending.
+
+**A reader's position is never stored**, rounded or not: it answers the request and is dropped. The
+app writes no access log, never logs a URL, and sends `Referrer-Policy: no-referrer` so a browser
+does not repeat the position in its next request. The platform in front of the app has to be set up
+the same way, because by default it keeps full URLs. On Google Cloud:
+
+- **Request log**: exclude these requests on the `_Default` log sink, with the filter
+  `resource.type="cloud_run_revision" AND httpRequest.requestUrl=~"/(locate|dev/simulate)"`
+  (the console sends its position through `/dev/simulate`).
+- **Cloud Trace**: Cloud Run samples requests into it with their URL, and a log exclusion does not
+  apply there. Disable the Cloud Trace API.
 
 Language plays no part: `Accept-Language` does not filter or reorder `/locate`, unlike the feed.
 
@@ -180,5 +188,6 @@ reads the body.
 | `cli/boundaries.py` | `make boundaries`: the datasets and the loader |
 | `tests/integration/test_locate_ranking.py` | Every ranking rule, on invented shapes |
 | `tests/integration/test_boundaries.py` | Loading, placing, the 20 km coast rule, nearby places |
+| `tests/unit/test_locate_privacy.py` | No log line holds the position |
 | `scripts/locate_check.py` | `make locate-check`: real places against a loaded database |
 | `make live-check` | The feed's media type and `locate` link; `/locate` places a reader in Paris |
